@@ -127,6 +127,8 @@ public struct OCRPage: Codable, Hashable, Sendable {
     public static let currentVersion = 6
     /// Les résultats v5 restent valides tant qu'aucune rotation propre à Kyōkasho n'est appliquée à la page.
     public static let unrotatedMinimumVersion = 5
+    /// Texte du PDF : avant, ses cases glissaient d'un signe à chaque fin de ligne. Relire une page prend quelques millisecondes.
+    static let pdfTextVersion = 7
 
     public var engine: String
     public var lines: [OCRLine]
@@ -216,6 +218,7 @@ public extension OCRPage {
     /// Un résultat v5 ignorait cette rotation : refait, sauf s'il porte des corrections manuelles, qui ne se
     /// recalculent pas. Ses boîtes sont alors remises dans le repère tourné.
     func readable(atAdditionalRotation rotation: Int) -> OCRPage? {
+        if engine == OCREngineID.pdfText, version < Self.pdfTextVersion, !hasManualEdits { return nil }
         if rotation % 360 == 0 { return version >= Self.unrotatedMinimumVersion ? self : nil }
         if version >= Self.currentVersion { return self }
         guard version >= Self.unrotatedMinimumVersion, hasManualEdits else { return nil }

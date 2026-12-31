@@ -109,6 +109,18 @@ final class EngineTests: XCTestCase {
         XCTAssertLessThan(first.charBoxes[0].x, first.charBoxes[1].x)
     }
 
+    /// PDFKit ne compte pas les fins de ligne dans les positions : la case glissait d'un signe par ligne au-dessus (recette de la 149,
+    /// surlignage troué au bas d'une page).
+    func testPDFTextBoxesStayOnTheirLine() async throws {
+        let url = try makeTextPDF(lines: ["照明計画", "考える", "本を読む", "犬と猫"])
+        let page = try await PDFTextEngine().recognize(.pdfPage(url: url, index: 0))
+        XCTAssertEqual(page.lines.map(\.text), ["照明計画", "考える", "本を読む", "犬と猫"])
+        for (above, line) in zip(page.lines, page.lines.dropFirst()) {
+            XCTAssertTrue(line.charBoxes.allSatisfy { $0.y >= above.box.y + above.box.h * 0.5 }, line.text)
+            XCTAssertEqual(line.charBoxes.map(\.x), line.charBoxes.map(\.x).sorted(), line.text)
+        }
+    }
+
     func testPDFTextEngineRejectsImagePage() async throws {
         // Page sans texte (rectangles seulement).
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".pdf")
@@ -173,6 +185,18 @@ final class ServiceTests: XCTestCase {
         XCTAssertEqual(cached, first)
         XCTAssertEqual(try db.ocrEngines(documentId: "d", pageIndex: 0), [OCREngineID.pdfText])
         XCTAssertEqual(try db.ocrCacheStats().results, 1)
+        // Texte du PDF gardé avec ses anciennes cases, décalées : relu, sauf s'il porte des corrections.
+        var shifted = first
+        shifted.version = 6
+        func keep(_ page: OCRPage) throws { try db.save(OCRResultRecord(documentId: "d", pageIndex: 0, engine: page.engine, json: JSONEncoder().encode(page), durationMs: 0)) }
+        try keep(shifted)
+        let old = await service.cached(documentId: "d", pageIndex: 0, engine: OCREngineID.pdfText)
+        XCTAssertNil(old)
+        shifted.lines[0].edited = true
+        try keep(shifted)
+        let corrected = await service.cached(documentId: "d", pageIndex: 0, engine: OCREngineID.pdfText)
+        XCTAssertEqual(corrected?.lines.first?.edited, true)
+        try keep(first)
         let stamp = try db.ocrStamp(documentId: "d")
         XCTAssertEqual(try db.ocrStamp(documentId: "d"), stamp, "relire ne change rien")
         // Un autre moteur ne remplace pas le premier.

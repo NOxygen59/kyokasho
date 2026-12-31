@@ -55,6 +55,37 @@ final class CardReadingTests: XCTestCase {
         XCTAssertEqual(readings("父と兄は、お客さん"), ["ちち", "あに", "きゃく"])
     }
 
+    /// Recette de la 149 : l'analyseur découpe court (« アメリカ | 人 », « 一 | 杯 ») et donne la lecture du morceau seul. Les voisins la corrigent.
+    func testReadingsFollowTheirNeighbours() throws {
+        try XCTSkipIf(ReaderCore.Furigana.analyzer == nil, "les découpes d'UniDic")
+        func readings(_ text: String) -> String { ReaderCore.Furigana.rubies(for: text).map(\.reading).joined(separator: " ") }
+        for (text, expected) in [
+            ("何を買う？", "なに か"), ("何が好き？", "なに す"), ("何か飲む？", "なに の"), ("何ですか。", "なん"), ("何の本？", "なん ほん"), ("何か月", "なん げつ"),
+            ("外で食べた後で帰る。", "そと た あと かえ"), ("その後、帰る。", "ご かえ"), ("明日は雨だ。", "あした あめ"), ("猫は今日庭に来た。", "ねこ きょう にわ き"),
+            ("間", "あいだ"), ("while: 間 【あいだ】", "あいだ"), ("寝ない間に", "ね あいだ"), ("バスに間に合う。", "ま あ"), ("妹は絵が上手ではない。", "いもうと え じょうず"),
+            ("姉はカナダ人だ。", "あね じん"), ("姉は外国人だ。", "あね がいこく じん"), ("子どもが三人いる。", "こ さん にん"), ("あの人は誰？", "ひと だれ"),
+            ("世界中で歌う。", "せかい じゅう うた"), ("授業中に寝る。", "じゅぎょう ちゅう ね"), ("風邪気味だ。", "かぜ ぎみ"), ("気味が悪い。", "きみ わる"),
+            ("誕生日", "たんじょう び"), ("晴れた日", "は ひ"), ("年を取る。", "とし と"), ("年に二回", "ねん に かい"), ("米を洗う。", "こめ あら"),
+            ("犬が一匹いる。", "いぬ いっ ぴき"), ("一回だけ", "いっ かい"), ("一度だけ", "いち ど"), ("鉛筆を3本買う。", "えんぴつ ぼん か"), ("30分待つ。", "ぷん ま"), ("5分待つ。", "ふん ま"),
+            ("富士山", "ふじ さん"),
+            ("もう一つ買う。", "ひと か"), ("猫は一晩中寝た。", "ねこ ひと ばん じゅう ね"), ("姉は社会人だ。", "あね しゃかい じん"), ("6月は暑い。", "がつ あつ"), ("月が丸い。", "つき まる"),
+            ("5分で着く。", "ふん つ"), ("三分の一", "さん ぶん いち"), ("何時まで寝る？", "なん じ ね"), ("何時ごろ寝る？", "なん じ ね"), ("姉は1日に2回来る。", "あね にち かい く"), ("姉は今学校にいる。", "あね いま がっこう"),
+            ("7時頃に寝る。", "じ ごろ ね"), ("子どもの頃", "こ ころ"), ("どうぞお入りください。", "はい")
+        ] { XCTAssertEqual(readings(text), expected, text) }
+        // « 2人 » : la lecture couvre aussi le chiffre.
+        XCTAssertEqual(ReaderCore.Furigana.rubies(for: "妹と2人で").map { "\($0.range) \($0.utf16) \($0.reading)" }, ["0..<1 {0, 1} いもうと", "2..<4 {2, 2} ふたり"])
+        XCTAssertEqual(readings("12人で"), "にん")
+        XCTAssertEqual(readings("4月1日に"), "がつ ついたち")
+    }
+
+    /// Certains manuels numériques écrivent 日, 手 ou 長 avec des signes jumeaux, inconnus des analyseurs.
+    func testTwinSignsReadLikeTheirKanji() {
+        func readings(_ text: String) -> [String] { ReaderCore.Furigana.rubies(for: text).map { "\($0.range) \($0.reading)" } }
+        XCTAssertEqual(readings("昨\u{2F47}、\u{2F29}さな\u{2F9E}を\u{2F92}た。"), readings("昨日、小さな車を見た。"))
+        XCTAssertEqual(readings("\u{2ED1}い\u{2F42}\u{2F26}"), readings("長い文子"))
+        XCTAssertFalse(readings("昨\u{2F47}").isEmpty)
+    }
+
     /// Corriger le mot ou la lecture d'une carte ne refait pas son champ « Furigana » : le dos ne montre pas l'ancienne lecture.
     func testAnOutdatedFuriganaFieldIsIgnored() {
         func own(_ field: String, _ word: String, _ reading: String) -> String? { ReviewKit.Furigana.parse(field, for: word, reading)?.map { "\($0.0):\($0.1)" }.joined(separator: " ") }

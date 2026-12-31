@@ -358,6 +358,18 @@ final class ImporterTests: XCTestCase {
     }
 }
 
+final class TwinKanjiTests: XCTestCase {
+    func testTwinsBecomeKanjiAndBack() {
+        XCTAssertEqual(TwinKanji.plain("昨\u{2F47}は\u{2ED1}い\u{2F3E}と\u{2FCA}い\u{2F9E}"), "昨日は長い戸と黒い車")
+        XCTAssertEqual(TwinKanji.plain("か\u{3099} abc 日"), "か\u{3099} abc 日")
+        // La recherche d'un livre essaie aussi les signes jumeaux.
+        XCTAssertEqual(TwinKanji.twins("日本の長い車"), "\u{2F47}本の\u{2ED1}い\u{2F9E}")
+        XCTAssertEqual(TwinKanji.twins("ひらがな"), "ひらがな")
+        // Les positions ne bougent pas.
+        for value in UInt32(0x2E80)...0x2FD5 { guard let sign = UnicodeScalar(value) else { continue }; XCTAssertEqual(TwinKanji.plain(String(sign)).utf16.count, 1) }
+    }
+}
+
 final class FuriganaTests: XCTestCase {
     private func pairs(_ text: String) -> [String] {
         let chars = Array(text)

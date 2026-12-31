@@ -292,7 +292,7 @@ public struct PDFTextEngine: OCREngine {
     }
 
     private static func extract(_ page: PDFPage, start: Date, engine id: String) throws -> OCRPage {
-        guard let string = page.string, isEnoughText(string) else { throw OCRError.noTextLayer }
+        guard let string = page.string.map(TwinKanji.plain), isEnoughText(string) else { throw OCRError.noTextLayer }
         let box = page.bounds(for: .cropBox)
         let ns = string as NSString
         var lines: [OCRLine] = []
@@ -317,14 +317,16 @@ public struct PDFTextEngine: OCREngine {
                                  vertical: vertical, confidence: 1))
         }
 
-        var i = 0
+        // `glyph` : `characterBounds(at:)` ne compte pas les fins de ligne, contrairement au texte.
+        var i = 0, glyph = 0
         var previous: CGRect?
         while i < ns.length {
             let range = ns.rangeOfComposedCharacterSequence(at: i)
             let piece = ns.substring(with: range)
             i = NSMaxRange(range)
             if piece == "\n" || piece == "\r" || piece == "\r\n" { flush(); previous = nil; continue }
-            let r = page.characterBounds(at: range.location)
+            let r = page.characterBounds(at: glyph)
+            glyph += range.length
             // Saut de ligne implicite : le caractère n'est plus sur la même ligne visuelle.
             if let p = previous, !r.isEmpty, abs(r.midY - p.midY) > max(r.height, p.height) * 0.8,
                abs(r.midX - p.midX) > max(r.width, p.width) * 0.8 {
@@ -335,7 +337,7 @@ public struct PDFTextEngine: OCREngine {
             if !r.isEmpty { previous = r }
         }
         flush()
-        return OCRPage(engine: id, lines: lines, durationMs: Int(Date().timeIntervalSince(start) * 1000))
+        return OCRPage(engine: id, lines: lines, durationMs: Int(Date().timeIntervalSince(start) * 1000), version: OCRPage.pdfTextVersion)
     }
 }
 

@@ -73,7 +73,9 @@ extension ReaderController {
         isSearching = true
         // Armé avant PDFKit : sa fin de recherche ne doit pas afficher « Aucun résultat » avant la recherche OCR.
         ocrSearchRunning = true
-        pdf.beginFindString(trimmed, withOptions: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive])
+        // Un PDF qui écrit 日 avec son signe jumeau : le mot s'y cherche aussi écrit ainsi.
+        let twins = TwinKanji.twins(trimmed)
+        pdf.beginFindStrings(twins == trimmed ? [trimmed] : [trimmed, twins], withOptions: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive])
         // Pages scannées : recherche aussi dans le texte OCR en cache, puis dans le texte des lectures IA (OvisOCR2, ou
         // ta correction) des pages sans résultat OCR. Hors du fil principal ; « Recherche… » reste affiché jusqu'au bout
         // (recette 1.6.4, point 11 : la carte disait « Aucun résultat » avant la fin de la recherche OCR).

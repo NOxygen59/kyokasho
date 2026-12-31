@@ -17,7 +17,8 @@ public enum Furigana {
 
     /// Lectures fausses connues de l'analyseur (mot entier → lecture). 私 : seulement le mot seul, que les deux analyseurs
     /// lisent toujours « わたくし » ; 私立, 私有, 私物… sont pour eux d'autres mots et gardent « し ».
-    static let corrections: [String: String] = ["日本": "にほん", "日本語": "にほんご", "日本人": "にほんじん", "私": "わたし", "言う": "いう"]
+    static let corrections: [String: String] = ["日本": "にほん", "日本語": "にほんご", "日本人": "にほんじん", "私": "わたし", "言う": "いう",
+                                               "明日": "あした", "上手": "じょうず", "丸い": "まるい", "何時ごろ": "なんじごろ", "何時頃": "なんじごろ"]
 
     /// お母さん, 兄ちゃん : les deux analyseurs donnent la lecture du mot seul (はは, あに).
     private static let beforeSan = ["母": "かあ", "父": "とう", "兄": "にい", "姉": "ねえ", "祖母": "ばあ", "祖父": "じい"]
@@ -34,7 +35,7 @@ public enum Furigana {
 
     // FDR-N : même contrôle MeCab / dictionnaire pour les furigana de la page (le dictionnaire est dans l'app : passer un second analyseur ou un callback). Voir § 6 Fiabilité N.
     public static func rubies(for text: String) -> [Ruby] {
-        let ns = text as NSString
+        let text = TwinKanji.plain(text), ns = text as NSString
         guard ns.length > 0, text.contains(where: isKanji) else { return [] }
         // Index UTF-16 → index de graphème (les boîtes OCR sont par graphème).
         var graphemeAt = [Int](repeating: 0, count: ns.length + 1)
@@ -66,14 +67,21 @@ public enum Furigana {
             }
         }
         var result: [Ruby] = []
-        for (nr, reading) in words where nr.location >= 0 && NSMaxRange(nr) <= ns.length {
-            let r = CFRange(location: nr.location, length: nr.length)
-            let surface = ns.substring(with: nr)
-            let reading = corrections[surface] ?? reading
-            guard surface.contains(where: isKanji), !reading.isEmpty, reading.allSatisfy(isKana) else { continue }
+        for (index, word) in words.enumerated() where word.range.location >= 0 && NSMaxRange(word.range) <= ns.length {
+            let nr = word.range, surface = ns.substring(with: nr)
+            guard surface.contains(where: isKanji) else { continue }
+            let near = Neighbours(words, index, in: ns)
+            // « 2人 », « 4月1日 » : un chiffre n'a pas de lecture à lui, celle du mot entier le couvre.
+            if let pair = near.withNumber(surface) {
+                let zone = NSRange(location: nr.location - 1, length: 2)
+                result.append(Ruby(range: graphemeAt[zone.location]..<graphemeAt[NSMaxRange(zone)], utf16: zone, reading: pair))
+                continue
+            }
+            let reading = corrections[surface] ?? near.reading(of: surface, word.reading)
+            guard !reading.isEmpty, reading.allSatisfy(isKana) else { continue }
             for (sub, kana) in align(surface, reading) {
-                let start = r.location + utf16Offset(surface, sub.lowerBound)
-                let end = r.location + utf16Offset(surface, sub.upperBound)
+                let start = nr.location + utf16Offset(surface, sub.lowerBound)
+                let end = nr.location + utf16Offset(surface, sub.upperBound)
                 let zone = NSRange(location: start, length: end - start)
                 let family = beforeSan[ns.substring(with: zone)].flatMap { name in ["さん", "ちゃん", "さま", "様"].contains(where: ns.substring(from: end).hasPrefix) ? name : nil }
                 result.append(Ruby(range: graphemeAt[start]..<graphemeAt[end], utf16: zone, reading: family ?? kana))
@@ -81,6 +89,97 @@ public enum Furigana {
         }
         return result
     }
+
+    /// Ce qui entoure un mot. UniDic découpe court (アメリカ | 人, 一 | 杯) et donne la lecture du morceau seul : ses voisins la corrigent.
+    /// Règles mesurées sur les phrases de quatre manuels qui impriment leur prononciation (31/12/2026).
+    private struct Neighbours {
+        /// Le mot juste avant, le texte juste avant et juste après (quatre signes), et la lecture du mot d'après.
+        let previous: String, before: String, after: String, next: String
+        /// Le nombre écrit juste avant, chiffres ou kanji.
+        var number: String? {
+            let digits = String(before.reversed().prefix(while: Furigana.isNumber).reversed())
+            return digits.isEmpty ? nil : digits
+        }
+
+        init(_ words: [(range: NSRange, reading: String)], _ index: Int, in text: NSString) {
+            let range = words[index].range, end = NSMaxRange(range)
+            let touches = index > 0 && NSMaxRange(words[index - 1].range) == range.location
+            previous = touches ? text.substring(with: words[index - 1].range) : ""
+            before = text.substring(with: NSRange(location: max(0, range.location - 4), length: min(4, range.location)))
+            after = text.substring(with: NSRange(location: end, length: min(4, text.length - end)))
+            next = index + 1 < words.count && words[index + 1].range.location == end ? words[index + 1].reading : ""
+        }
+
+        func withNumber(_ word: String) -> String? {
+            guard let number, let digit = number.first, number.count == 1 else { return nil }
+            if word == "人" { return ["1": "ひとり", "１": "ひとり", "2": "ふたり", "２": "ふたり"][digit] }
+            return word == "日" && "1１".contains(digit) && ends("月" + number) ? "ついたち" : nil
+        }
+
+        private func follows(_ starts: String...) -> Bool { starts.contains(where: after.hasPrefix) }
+        private func ends(_ ends: String...) -> Bool { ends.contains(where: before.hasSuffix) }
+        /// Un mot seul, suivi de kana ou de rien.
+        private var isAlone: Bool { !(after.first.map(isKanji) ?? false) }
+
+        func reading(of word: String, _ reading: String) -> String {
+            switch (word, reading) {
+            case ("今日", "こんにち"): return follows("では", "的") ? reading : "きょう"
+            case ("一日", "ついたち"): return before.contains("月") ? reading : "いちにち"
+            case ("何", "なん"):
+                if follows("か月", "か国", "か所", "か年", "か条") { return reading }
+                return after.isEmpty && !before.isEmpty || follows("を", "が", "も", "か", "に", "は", "よ", "や", "し", "ひと", "一つ", "色", "、", "。", "？", "?") ? "なに" : reading
+            case ("何時", "なんどき"), ("何時", "いつ"): return follows("も", "か", "でも", "の間", "までも") ? reading : "なんじ"
+            case ("今", "こん"): return follows("学期", "世紀", "大会", "年度", "シーズン", "場所", "国会") ? reading : "いま"
+            case ("後", "ご"):
+                return before.isEmpty || ends("た", "だ") || ends("の") && !ends("その", "この") ? "あと" : reading
+            case ("間", "ま"), ("間", "かん"):
+                if follows("に合", "に会", "も", "違") || ends("つかの") { return reading }
+                return ends("る", "い", "た", "だ", "の") || !(before.last.map(isJapanese) ?? false) ? "あいだ" : reading
+            case ("中", "ちゅう"):
+                return ["晩", "今年", "世界", "今日", "明日", "一日", "日", "日本", "町", "街", "村", "家", "体", "部屋", "学校", "島"].contains(previous) ? "じゅう" : reading
+            case ("気味", "きみ"): return before.last.map { isKanji($0) || "りれえけせてきしちみび".contains($0) } == true ? "ぎみ" : reading
+            // カナダ人, 外国人 ; mais 三人, 社会人.
+            case ("人", "にん"):
+                return previous.hasSuffix("国") || ["日本", "社会"].contains(previous) || !previous.isEmpty && previous.unicodeScalars.allSatisfy { (0x30A1...0x30FC).contains($0.value) } ? "じん" : reading
+            // 誕生日, 記念日, 月曜日.
+            case ("日", "か") where number == "1" || number == "１": return "にち"
+            case ("日", "ひ"): return previous.last.map(isKanji) == true ? "び" : reading
+            case ("月", "つき"): return number == nil ? reading : "がつ"
+            case ("頃", "ころ"): return previous.last.map(isKanji) == true ? "ごろ" : reading
+            case ("雨", "う"): return "あめ"
+            case ("入り", "いり"): return ends("お") ? "はいり" : reading
+            case ("一", "いち") where follows("つ", "晩"): return "ひと"
+            case ("年", "ねん"):
+                guard number == nil, isAlone, !(before.last.map(isKanji) ?? false), follows("を", "は", "が", "の", "も", "に") else { return reading }
+                return follows("に") && after.dropFirst().first.map(Furigana.isNumber) == true ? reading : "とし"
+            case ("山", "やま"): return previous == "富士" ? "さん" : reading
+            case ("米", "べい"): return !after.isEmpty && isAlone ? "こめ" : reading
+            case ("他", "た"): return !after.isEmpty && isAlone ? "ほか" : reading
+            default: return counted(word, reading)
+            }
+        }
+
+        /// 一杯, 三本, 10分 : le nombre et ce qu'il compte se lisent d'un trait.
+        private func counted(_ word: String, _ reading: String) -> String {
+            if let short = ["一いち": "いっ", "六ろく": "ろっ", "八はち": "はっ", "十じゅう": "じゅっ"][word + reading], let sound = next.first, !(after.first.map(Furigana.isNumber) ?? true) {
+                let sounds = word == "六" ? "かきくけこはひふへほばびぶべぼぱぴぷぺぽ" : "かきくけこさしすせそたちつてとはひふへほばびぶべぼぱぴぷぺぽ"
+                // 一番, 八倍 : un b qui n'est pas celui d'un compteur en h reste entier.
+                let isVoiced = "ばびぶべぼ".contains(sound)
+                return sounds.contains(sound) && (!isVoiced || after.first.map { Self.counters[$0] != nil } == true) ? short : reading
+            }
+            guard let sign = word.first, word.count == 1, let counter = Self.counters[sign], reading != "ぶん" || !follows("の"), let last = number?.last ?? (previous == "何" ? "何" : nil) else { return reading }
+            if "1168１６８０0一六八十百".contains(last) { return counter.p }
+            if "3３三何千万".contains(last) { return counter.three }
+            return counter.plain
+        }
+
+        private static let counters: [Character: (plain: String, p: String, three: String)] = [
+            "本": ("ほん", "ぽん", "ぼん"), "匹": ("ひき", "ぴき", "びき"), "杯": ("はい", "ぱい", "ばい"), "分": ("ふん", "ぷん", "ぷん"),
+            "泊": ("はく", "ぱく", "ぱく"), "発": ("はつ", "ぱつ", "ぱつ"), "票": ("ひょう", "ぴょう", "びょう"), "歩": ("ほ", "ぽ", "ぽ")
+        ]
+    }
+
+    private static func isNumber(_ c: Character) -> Bool { "0123456789０１２３４５６７８９一二三四五六七八九十百千万".contains(c) }
 
     /// Bouts entiers que l'analyseur lit mal sans phrase autour (« 〜間に », « 〜末に »…).
     private static let alone: [String: String] = ["間": "あいだ", "間に": "あいだに", "末": "すえ", "末に": "すえに", "体": "からだ", "者": "もの", "上手": "じょうず",

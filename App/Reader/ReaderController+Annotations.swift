@@ -139,7 +139,7 @@ extension ReaderController {
                 let r = line.bounds(for: page)
                 guard r.width > 0, r.height > 0 else { continue }
                 bySource[source, default: ([], [])].rects.append(PageRect(x: r.minX, y: r.minY, width: r.width, height: r.height))
-                if let text = line.string { bySource[source, default: ([], [])].text.append(text) }
+                if let text = line.string { bySource[source, default: ([], [])].text.append(TwinKanji.plain(text)) }
             }
         }
         for (source, value) in bySource {

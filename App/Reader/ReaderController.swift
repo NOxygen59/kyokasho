@@ -878,7 +878,7 @@ final class ReaderController: NSObject, ObservableObject {
             map = cached.map
             pageHasText = cached.hasText
         } else {
-            ns = (page.string ?? "") as NSString
+            ns = TwinKanji.plain(page.string ?? "") as NSString
             map = Self.glyphToStringMap(ns)
             // Même règle que l'OCR « auto » : au moins 8 vrais caractères (pas seulement des blancs).
             pageHasText = (ns as String).unicodeScalars.lazy.filter { !CharacterSet.whitespacesAndNewlines.contains($0) }
@@ -935,7 +935,7 @@ final class ReaderController: NSObject, ObservableObject {
                 if !text.trimmingCharacters(in: .whitespaces).isEmpty {
                     let line = page.selectionForLine(at: pagePoint)
                     let context = LookupContext(source: source, presentedIndex: index,
-                                                sentence: line?.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? text,
+                                                sentence: line?.string.map(TwinKanji.plain)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? text,
                                                 lineRect: line?.bounds(for: page) ?? .zero, vertical: false)
                     guard !isStale() else { return }
                     present(text: text, rects: rects, anchor: point, context: context, hover: fromHover)
@@ -1104,14 +1104,14 @@ final class ReaderController: NSObject, ObservableObject {
     /// Cherche le texte sélectionné (menu iOS → « Dictionnaire »). Texte du PDF seulement.
     func lookupSelection() {
         guard let pdf, let selection = pdfView.currentSelection, let page = selection.pages.first,
-              let raw = selection.string?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else { return }
+              let raw = selection.string.map(TwinKanji.plain)?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else { return }
         let index = pdf.index(for: page)
         guard presented.indices.contains(index) else { return }
         let pageRect = selection.bounds(for: page)
         let viewRect = pdfView.convert(pageRect, from: page)
         let line = page.selectionForLine(at: CGPoint(x: pageRect.midX, y: pageRect.midY))
         let context = LookupContext(source: presented[index].source, presentedIndex: index,
-                                    sentence: line?.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? raw,
+                                    sentence: line?.string.map(TwinKanji.plain)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? raw,
                                     lineRect: line?.bounds(for: page) ?? pageRect, vertical: false)
         let text = String(raw.prefix(model.dictionary.profile.lookup.scanLength))
         pdfView.clearSelection()
@@ -1280,7 +1280,7 @@ extension ReaderController: PDFDocumentDelegate {
             let context = instance.copy() as? PDFSelection
             context?.extend(atStart: 20)
             context?.extend(atEnd: 30)
-            let text = (context?.string ?? instance.string ?? "")
+            let text = TwinKanji.plain(context?.string ?? instance.string ?? "")
                 .replacingOccurrences(of: "\n", with: " ")
                 .trimmingCharacters(in: .whitespaces)
             let source = presented.indices.contains(index) ? presented[index].source : index
@@ -1365,7 +1365,7 @@ final class ReaderPDFView: PDFView {
     @discardableResult
     func copySelectionText() -> Bool {
         guard let text = currentSelection?.string, ReaderBarsPolicy.isVisibleSelection(text) else { return false }
-        UIPasteboard.general.string = text
+        UIPasteboard.general.string = TwinKanji.plain(text)
         return true
     }
 
