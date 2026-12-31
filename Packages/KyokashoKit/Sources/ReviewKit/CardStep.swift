@@ -58,7 +58,7 @@ public struct CardSentence: Equatable, Sendable {
         var out: [Character] = [], from: Int?, to: Int?, isReading = false, rubyStart = 0, rest = Substring(html)
         while let next = rest.first {
             if next == "<", let end = rest.firstIndex(of: ">") {
-                switch rest[rest.index(after: rest.startIndex)..<end].lowercased() {
+                switch rest[rest.index(after: rest.startIndex)..<end].lowercased().prefix(while: { !$0.isWhitespace }) {
                 case "b": if from == nil { from = out.count }
                 case "/b": if to == nil { to = out.count }
                 case let tag where tag.hasPrefix("br"): out.append(" ")
@@ -124,7 +124,7 @@ public struct CardSentence: Equatable, Sendable {
             if has(answer.count > 1 ? given : "(?<!\\p{L})\(given)(?!\\p{L})", kana(text)) || has("(?<![\\p{Katakana}ー])\(given)(?![\\p{Katakana}ー])", text) { return false }
         }
         // « 猫（ねこ） », « 木はきと読みます », « きを漢字で書くと木 ».
-        return !has("と読|とよ[みむ]|読み方|漢字で|\\p{Han}\\p{Hiragana}*\\s*[(（\\[［〔《〈【{｛][^)）\\]］〕》〉】}｝]*[\\p{Hiragana}\\p{Katakana}]", text)
+        return !has("と読|とよ[みむ]|[訓音]読|読み[方は]|よみ(かた|は)|漢字で|\\p{Han}\\p{Hiragana}*\\s*[(（\\[［〔《〈【{｛][^)）\\]］〕》〉】}｝]*[\\p{Hiragana}\\p{Katakana}]", text)
     }
 
     /// Comment se lit `range`. Rien si une lecture dépasse (人 dans 人々) ou manque.

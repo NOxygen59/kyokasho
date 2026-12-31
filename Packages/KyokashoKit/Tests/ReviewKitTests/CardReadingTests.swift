@@ -29,7 +29,7 @@ final class CardReadingTests: XCTestCase {
                                       ("<b><ruby>約束<rp>(</rp><rt>やくそく</rt><rp>)</rp></ruby></b>した。", "約束", "やくそく"),
                                       ("パンを<b>食べた</b>。", "食べる", "たべる"), ("食堂で食べた。", "食べる", "たべる"), ("やっと書き上げた。", "書き上げる", "かきあげる"),
                                       ("毎朝お茶を飲む。", "お茶", "おちゃ"), ("この山は高くて大変だ。", "高い", "たかい"), ("あの人だけが笑った。", "人", "ひと"),
-                                      ("<b>木</b>を切るときは、危ない。", "木", "き"), ("母は元気です。", "母", "はは"), ("お母さんは元気ですか。", "お母さん", "おかあさん")] {
+                                      ("<b>木</b>を切るときは、危ない。", "木", "き"), ("母は元気です。", "母", "はは"), ("図書館で本を読みます。", "図書館", "としょかん"), ("お母さんは元気ですか。", "お母さん", "おかあさん")] {
             XCTAssertTrue(asks(html, word, reading), html)
         }
     }
@@ -55,6 +55,16 @@ final class CardReadingTests: XCTestCase {
         XCTAssertEqual(readings("父と兄は、お客さん"), ["ちち", "あに", "きゃく"])
     }
 
+    /// La lecture imprimée dans la page compte, même quand l'analyseur en donne une autre.
+    func testAPrintedReadingIsChecked() {
+        let rubies = [CardSentence.Ruby(range: 0..<2, reading: "いちにち")]
+        for (html, isAsked) in [("<b><ruby>一日<rt>いちにち</rt></ruby></b>寝た。", true), ("<b><ruby>一日<rt>ついたち</rt></ruby></b>です。", false),
+                                ("<b><ruby class=\"a\">一日<rt class=\"yomi\">ついたち</rt></ruby></b>です。", false), ("<b><ruby>一<rt>いち</rt>日<rt>にち</rt></ruby></b>寝た。", true)] {
+            let sentence = CardSentence(html) { $0.range(of: "一日") }
+            XCTAssertEqual(sentence.asksReading(of: "一日", "いちにち", rubies: rubies), isAsked, html)
+        }
+    }
+
     func testTheSentenceNeverGivesTheReadingAway() {
         for given in ["<b>約束[やくそく]</b>した。", "<b>約束</b>（やくそく）した。", "<b>約束</b>&nbsp;（やくそく）した。", "<b>約束</b><br>（ やくそく ）した。", "<b>約束</b>【やくそく】した。",
                       "<b>約束</b>（やくそく、名詞）した。", "<b>約束</b>（名詞、やくそく）した。", "<b>約束</b> やくそく した。", "<b>約束</b>／ヤクソク／した。", "父の<b>やくそく</b>を守る。", "はじめまして。"] {
@@ -63,7 +73,8 @@ final class CardReadingTests: XCTestCase {
         for (html, word, reading) in [("<b>人々</b>　(ひとびと)が集まる。", "人々", "ひとびと"), ("<b>食べた</b>（たべた）。", "食べる", "たべる"), ("<b>食べた</b>はたべたとよみます。", "食べる", "たべる"),
                                       ("<b>木</b>〈き〉を切る。", "木", "き"), ("<b>木</b>、き、を切る。", "木", "き"), ("<b>猫</b>／ネコ／が寝ている。", "猫", "ねこ"), ("<b>猫</b>はネコとも書く。", "猫", "ねこ"),
                                       ("この漢字、<b>猫</b>はネコと読みます。", "猫", "ねこ"), ("ねこを漢字で書くと「<b>猫</b>」です。", "猫", "ねこ"), ("「<b>猫</b>」の読み方はねこです。", "猫", "ねこ"),
-                                      ("きを漢字で書くと「<b>木</b>」です。", "木", "き"), ("「<b>木</b>」の読み方はきです。", "木", "き")] {
+                                      ("きを漢字で書くと「<b>木</b>」です。", "木", "き"), ("「<b>木</b>」の読み方はきです。", "木", "き"),
+                                      ("「<b>木</b>」の訓読みはきです。", "木", "き"), ("「<b>木</b>」のくんよみはきです。", "木", "き"), ("「<b>木</b>」の読みはきです。", "木", "き")] {
             XCTAssertFalse(asks(html, word, reading), html)
         }
     }
