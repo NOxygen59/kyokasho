@@ -26,6 +26,7 @@ struct StudyView: View {
     @AppStorage("study.order") private var order = StudyFilter.Order.book
     @AppStorage("study.inBooks") private var isInBooks = false
     @AppStorage("study.writing") private var writing = WritingPlace.folded
+    static let listWidth: CGFloat = 330
     @State private var query = ""
     /// Réponse à la recherche, montrée jusqu'à la suivante ; `nil` : pas encore cherché.
     @State private var found: Found?
@@ -82,7 +83,7 @@ struct StudyView: View {
         VStack(alignment: .leading, spacing: 12) {
             header
             HStack(alignment: .top, spacing: Atelier.gap) {
-                list.frame(width: 330)
+                list.frame(width: Self.listWidth)
                 panel.overlay(alignment: .bottomTrailing) {
                     // Une leçon n'a pas de coin où déplier la zone : elle s'ouvre tout de suite en fenêtre.
                     if !hasCorner, writing != .window {

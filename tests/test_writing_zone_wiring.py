@@ -24,7 +24,18 @@ class WritingZoneTests(unittest.TestCase):
         self.assertIn("drawing.transformed(using: fit.inverted())", zone)
         self.assertIn("pad.canvases.contains(self)", zone, "une feuille du mot d'avant remettait son vieux dessin")
         self.assertIn("ink + mine.dropFirst(known) : Array(ink.prefix(count) + ink.dropFirst(known))", zone, "le dernier trait du coin se perdait dans la fenêtre")
-        self.assertIn(".aspectRatio(1, contentMode: .fit)", zone, "au-delà du carré, un trait disparaissait dans le coin")
+        self.assertIn("scaleX: shown.height / WritingPad.side, y: shown.height / WritingPad.side", zone, "la première case de la fenêtre reprend le trait du coin")
+
+    def test_it_sits_on_the_left_with_a_second_box_in_the_window_only(self):
+        """Demande de NOxygen59 (31/12/2026) : au bord droit de l'iPad, écrire est presque impossible."""
+        zone, word = (APP / "Study/WritingZone.swift").read_text(), (APP / "Study/StudyWordView.swift").read_text()
+        self.assertIn("{ corner; head }", word)
+        self.assertIn(".overlay(alignment: .topLeading) { corner }", word)
+        corner, window = zone.split("struct WritingCorner")[1].split("struct WritingWindow")[0], zone.split("struct WritingWindow")[1].split("struct WritingEraser")[0]
+        self.assertLess(corner.index("WritingSheet("), corner.index("WritingEraser()"))
+        self.assertNotIn("boxes:", corner)
+        self.assertIn("boxes: 2", window)
+        self.assertNotIn('"window.writing"', window, "la place gardée à droite l'emportait")
 
     def test_pencil_only_unless_asked_and_nothing_is_kept(self):
         zone = (APP / "Study/WritingZone.swift").read_text()

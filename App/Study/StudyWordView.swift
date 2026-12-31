@@ -130,8 +130,8 @@ struct StudyWordView: StudyPage {
     /// Le haut de la page et la zone pour écrire, côte à côte : elle ne cache rien.
     @ViewBuilder private func writable<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         let head = VStack(spacing: 6, content: content).frame(maxWidth: .infinity), corner = WritingCorner(place: $writing, page: "\(subject)", fingerDraws: app.drawWithFinger)
-        if writing == .corner { HStack(alignment: .top, spacing: 12) { head; corner } } else {
-            head.padding(.horizontal, WritingPlace.buttonSize + 12).overlay(alignment: .topTrailing) { corner }
+        if writing == .corner { HStack(alignment: .top, spacing: 12) { corner; head } } else {
+            head.padding(.horizontal, WritingPlace.buttonSize + 12).overlay(alignment: .topLeading) { corner }
         }
     }
 
