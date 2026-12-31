@@ -126,9 +126,11 @@ struct CardFace: View {
 
     /// Le mot, sa lecture et son accent : ceux de la carte d'abord, elle a pu être corrigée à la main.
     private func voiced(_ width: CGFloat) -> some View {
-        let reading = fields["Lecture"] ?? "", own = ReviewKit.Furigana.parse(fields["Furigana"] ?? "").map { JapaneseText.FuriganaSegment($0.0, $0.1) }
-        let segments = own.isEmpty ? JapaneseText.distributeFurigana(word, reading) : own
-        let accent = model.dictionary.profile.display.showPitch ? PitchLine.numbers(fields["Accent"] ?? "").flatMap { $0.first ?? model.dictionary.downsteps(word, reading).first } : nil
+        let reading = fields["Lecture"] ?? "", field = fields["Furigana"] ?? "", own = ReviewKit.Furigana.parse(field, for: word, reading)
+        let segments = own?.map { JapaneseText.FuriganaSegment($0.0, $0.1) } ?? JapaneseText.distributeFurigana(word, reading)
+        // Des furigana d'avant une correction : l'accent de la carte est aussi celui d'avant.
+        let known = own == nil && !field.isEmpty ? [] : PitchLine.numbers(fields["Accent"] ?? "")
+        let accent = model.dictionary.profile.display.showPitch ? known.flatMap { $0.first ?? model.dictionary.downsteps(word, reading).first } : nil
         return FuriganaWord(expression: word, segments: segments, size: FuriganaWord.fitting(68, segments, within: width), font: "HiraMinProN-W6", accent: accent)
     }
 

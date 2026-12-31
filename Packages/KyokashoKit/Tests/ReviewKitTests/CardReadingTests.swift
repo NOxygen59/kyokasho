@@ -55,6 +55,28 @@ final class CardReadingTests: XCTestCase {
         XCTAssertEqual(readings("父と兄は、お客さん"), ["ちち", "あに", "きゃく"])
     }
 
+    /// Corriger le mot ou la lecture d'une carte ne refait pas son champ « Furigana » : le dos ne montre pas l'ancienne lecture.
+    func testAnOutdatedFuriganaFieldIsIgnored() {
+        func own(_ field: String, _ word: String, _ reading: String) -> String? { ReviewKit.Furigana.parse(field, for: word, reading)?.map { "\($0.0):\($0.1)" }.joined(separator: " ") }
+        XCTAssertNil(own(CardFields.furigana("市場", "しじょう"), "市場", "いちば"))
+        XCTAssertNil(own(CardFields.furigana("着る", "きる"), "切る", "きる"))
+        XCTAssertNil(own("約束", "約束", "やくそく"), "lecture ajoutée après coup")
+        XCTAssertNil(own("", "約束", "やくそく"))
+        XCTAssertEqual(own("市[いち]場[ば]", "市場", "いちば"), "市:いち 場:ば", "un découpage fait à la main reste")
+        XCTAssertEqual(own("約束[やくそく]", "約束", ""), "約束:やくそく", "sans lecture, celle du champ")
+        for (word, reading) in [("お母さん", "おかあさん"), ("食べ物", "たべもの"), ("書き上げる", "かきあげる"), ("消しゴム", "けしゴム"), ("消しゴム", "けしごむ"), ("人々", "ひとびと")] {
+            XCTAssertNotNil(own(CardFields.furigana(word, reading), word, reading), word)
+        }
+    }
+
+    /// Une phrase écrite à la main de travers s'affiche sans couleur ; elle n'arrête pas l'app.
+    func testABrokenSentenceIsHarmless() {
+        XCTAssertEqual(CardSentence(" <ruby>[x]<rt>", furigana: true).text, "")
+        let merged = CardSentence("\r<b></i>\nか</b>")
+        XCTAssertNil(merged.mark)
+        XCTAssertEqual(merged.withoutAnswer([]), [])
+    }
+
     /// La lecture imprimée dans la page compte, même quand l'analyseur en donne une autre.
     func testAPrintedReadingIsChecked() {
         let rubies = [CardSentence.Ruby(range: 0..<2, reading: "いちにち")]

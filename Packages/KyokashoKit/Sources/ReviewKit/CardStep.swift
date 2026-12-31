@@ -64,7 +64,7 @@ public struct CardSentence: Equatable, Sendable {
                 case let tag where tag.hasPrefix("br"): out.append(" ")
                 // Une lecture collée depuis une page web donnerait la réponse : elle ne s'affiche pas.
                 case "ruby": rubyStart = out.count
-                case "rt": (isReading, printed) = (true, printed + [Ruby(range: rubyStart..<out.count, reading: String(rest[rest.index(after: end)...].prefix { $0 != "<" }))])
+                case "rt": (isReading, printed) = (true, printed + [Ruby(range: min(rubyStart, out.count)..<out.count, reading: String(rest[rest.index(after: end)...].prefix { $0 != "<" }))])
                 case let tag where tag.hasPrefix("rt") || tag.hasPrefix("rp"): isReading = true
                 case "/rt": (isReading, rubyStart) = (false, out.count)
                 case "/rp", "/ruby": isReading = false
@@ -93,6 +93,8 @@ public struct CardSentence: Equatable, Sendable {
             }
         }
         text = String(out)
+        // Deux signes séparés par une balise peuvent n'en faire plus qu'un : les places comptées ne valent plus rien.
+        guard text.count == out.count else { (rubies, printed) = ([], []); return }
         if let from, let to, from < to {
             mark = from..<to
             let bold = String(out[from..<to])

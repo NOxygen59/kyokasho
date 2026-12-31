@@ -276,6 +276,14 @@ public enum Furigana {
         return out
     }
 
+    /// Le découpage écrit dans une carte, s'il dit encore son mot et sa lecture : corriger l'un ou l'autre ne refait pas ce champ.
+    public static func parse(_ s: String, for word: String, _ reading: String) -> [(String, String)]? {
+        func kana(_ text: String) -> String { text.applyingTransform(.hiraganaToKatakana, reverse: false) ?? text }
+        let parts = parse(s)
+        guard !parts.isEmpty, parts.map(\.0).joined() == word else { return nil }
+        return reading.isEmpty || kana(parts.map { $0.1.isEmpty ? $0.0 : $0.1 }.joined()) == kana(reading) ? parts : nil
+    }
+
     public static func ruby(_ s: String) -> String {
         guard s.contains("[") else { return s }
         return parse(s).map { $0.1.isEmpty ? $0.0 : "<ruby>\($0.0)<rt>\($0.1)</rt></ruby>" }.joined()
