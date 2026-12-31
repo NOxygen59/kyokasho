@@ -147,15 +147,14 @@ public struct ReleaseNotes: Equatable, Sendable, Identifiable {
 
     /// La version en cours de préparation : seulement ce qu'elle change (décision de NOxygen59 du 04/11/2026). C'est
     /// elle que montre la fenêtre « Nouveautés » ; les versions précédentes vont dans `ReleaseHistory`.
-    public static let current = ReleaseNotes("1.9.2", "2026-12-31", published: false, String(localized: "Nouvelles cartes, lecteur plus sûr", bundle: .main), added: [
-            String(localized: "Cartes : une seule grande carte, un seul sens au dos, le reste derrière « Plus ». La question suit ta mémoire : reconnaître le mot, puis le lire dans sa phrase, puis l'écrire à la main.", bundle: .main),
-            String(localized: "Écrire à la main : la case est à gauche, pour les mots comme pour les kanjis. En fenêtre, il y en a deux.", bundle: .main),
+    public static let current = ReleaseNotes("1.9.3", "2026-12-31", published: false, String(localized: "Écrire pendant les révisions", bundle: .main), added: [
+            String(localized: "Cartes : « Écrire », en bas à gauche, ouvre une case pour écrire à la main à chaque étape. Ce que tu écris reste visible avec la réponse. Une fenêtre donne deux cases.", bundle: .main),
+            String(localized: "Fiche d'un mot : les traductions de l'IA de l'iPad ont leur propre cadre sous le dictionnaire, avec un point par traduction.", bundle: .main),
         ], fixed: [
-            String(localized: "Furigana : la lecture suit les mots voisins (お母さん, 外国人, 一杯, 来れば).", bundle: .main),
-            String(localized: "Lecteur : toucher un mot d'un PDF ouvre le bon mot, et le surlignage ne déborde plus.", bundle: .main),
-            String(localized: "Page papier : plus d'ancienne page qui reste collée en tournant vite, et les surlignages gardent leur couleur sur un fond sombre.", bundle: .main),
-            String(localized: "Recherche dans un livre : abandonnée, elle s'arrête tout de suite. Ses résultats restent quand tu changes le sens de lecture.", bundle: .main),
-            String(localized: "Étudier : si une phrase corrigée à la main ne se retrouve plus, l'ancienne version du livre est gardée. Après un arrêt de l'app, un examen déjà rendu et enregistré n'est plus proposé.", bundle: .main),
+            String(localized: "Thèmes : correction d'un arrêt de l'app au choix d'un thème.", bundle: .main),
+            String(localized: "Lecteur : toucher une page n'ouvre plus le menu d'un livre de l'accueil.", bundle: .main),
+            String(localized: "Notes : une note modifiée à la fois dans sa fenêtre et dans le panneau garde sa dernière version.", bundle: .main),
+            String(localized: "Fenêtres : le chat, les réglages, les flèches du clavier et la taille du texte ne se gênent plus entre eux.", bundle: .main),
         ])
 
     /// Notes de `version` (« 1.3.2 », sans le numéro de build) : la version elle-même, jamais une build de test.

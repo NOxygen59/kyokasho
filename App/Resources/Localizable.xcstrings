@@ -133,6 +133,55 @@
         }
       }
     },
+    "Écrire pendant les révisions": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Handwriting during reviews" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Écrire pendant les révisions" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "复习时也能手写" } }
+      }
+    },
+    "Cartes : « Écrire », en bas à gauche, ouvre une case pour écrire à la main à chaque étape. Ce que tu écris reste visible avec la réponse. Une fenêtre donne deux cases.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Cards: “Write”, at the bottom left, opens a box for handwriting at every step. What you write stays visible with the answer. A window gives two boxes." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Cartes : « Écrire », en bas à gauche, ouvre une case pour écrire à la main à chaque étape. Ce que tu écris reste visible avec la réponse. Une fenêtre donne deux cases." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "卡片：左下角的“书写”在每个阶段都能打开手写格。写下的内容会和答案一起显示。窗口模式有两个格子。" } }
+      }
+    },
+    "Fiche d'un mot : les traductions de l'IA de l'iPad ont leur propre cadre sous le dictionnaire, avec un point par traduction.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Word page: translations by the iPad's AI have their own frame under the dictionary, with one bullet per translation." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Fiche d'un mot : les traductions de l'IA de l'iPad ont leur propre cadre sous le dictionnaire, avec un point par traduction." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "单词页：iPad AI 的翻译放在词典下方的独立方框中，每条翻译一个圆点。" } }
+      }
+    },
+    "Thèmes : correction d'un arrêt de l'app au choix d'un thème.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Themes: fixed a crash when choosing a theme." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Thèmes : correction d'un arrêt de l'app au choix d'un thème." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "主题：修复了选择主题时应用退出的问题。" } }
+      }
+    },
+    "Lecteur : toucher une page n'ouvre plus le menu d'un livre de l'accueil.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Reader: touching a page no longer opens the menu of a book on the home screen." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Lecteur : toucher une page n'ouvre plus le menu d'un livre de l'accueil." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "阅读器：触摸页面不再打开主页上某本书的菜单。" } }
+      }
+    },
+    "Notes : une note modifiée à la fois dans sa fenêtre et dans le panneau garde sa dernière version.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Notes: a note edited both in its window and in the panel keeps its latest version." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Notes : une note modifiée à la fois dans sa fenêtre et dans le panneau garde sa dernière version." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "笔记：同时在窗口和面板中修改的笔记会保留最新版本。" } }
+      }
+    },
+    "Fenêtres : le chat, les réglages, les flèches du clavier et la taille du texte ne se gênent plus entre eux.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Windows: the chat, the settings, the keyboard arrows and the text size no longer get in each other's way." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Fenêtres : le chat, les réglages, les flèches du clavier et la taille du texte ne se gênent plus entre eux." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "窗口：聊天、设置、键盘方向键和文字大小不再互相干扰。" } }
+      }
+    },
     "Nouvelles cartes, lecteur plus sûr": {
       "localizations": {
         "en": {

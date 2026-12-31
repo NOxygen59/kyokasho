@@ -9,6 +9,17 @@ import Foundation
 /// développeur.
 enum ReleaseHistory {
     static let past: [ReleaseNotes] = [
+        // Candidate 1.9.2 (150), non publiée, essayée le 31/12.
+        ReleaseNotes("1.9.2", "2026-12-31", published: false, String(localized: "Nouvelles cartes, lecteur plus sûr", bundle: .main), added: [
+                String(localized: "Cartes : une seule grande carte, un seul sens au dos, le reste derrière « Plus ». La question suit ta mémoire : reconnaître le mot, puis le lire dans sa phrase, puis l'écrire à la main.", bundle: .main),
+                String(localized: "Écrire à la main : la case est à gauche, pour les mots comme pour les kanjis. En fenêtre, il y en a deux.", bundle: .main),
+            ], fixed: [
+                String(localized: "Furigana : la lecture suit les mots voisins (お母さん, 外国人, 一杯, 来れば).", bundle: .main),
+                String(localized: "Lecteur : toucher un mot d'un PDF ouvre le bon mot, et le surlignage ne déborde plus.", bundle: .main),
+                String(localized: "Page papier : plus d'ancienne page qui reste collée en tournant vite, et les surlignages gardent leur couleur sur un fond sombre.", bundle: .main),
+                String(localized: "Recherche dans un livre : abandonnée, elle s'arrête tout de suite. Ses résultats restent quand tu changes le sens de lecture.", bundle: .main),
+                String(localized: "Étudier : si une phrase corrigée à la main ne se retrouve plus, l'ancienne version du livre est gardée. Après un arrêt de l'app, un examen déjà rendu et enregistré n'est plus proposé.", bundle: .main),
+            ]),
         // Candidate 1.9.1 (149), non publiée.
         ReleaseNotes("1.9.1", "2026-12-30", published: false, String(localized: "Intonations, écriture à la main et points faibles", bundle: .main), added: [
                 String(localized: "Intonations : un trait fin sur les furigana montre si la voix monte ou descend, dans Étudier, le Dictionnaire, Mes mots et au dos des cartes. Un accent inconnu ne s'affiche pas.", bundle: .main),
