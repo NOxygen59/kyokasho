@@ -54,12 +54,16 @@ class WritingZoneTests(unittest.TestCase):
         self.assertIn("step != .write && width >= 640", face, "à l'étape 書, la carte a déjà ses cases")
         # Après la carte qui se retourne, donc par-dessus : l'écriture reste à côté de la réponse, et un trait ne retourne pas la carte.
         self.assertLess(face.index(".onTapGesture { if !showAnswer, step != .write { reveal() } }"), face.index("WritingCorner(place: $writing, pad: pad"))
-        self.assertIn("side(fits: false, leading: leading(size.width)) { answer(inner) }", face, "le coin déplié cachait la réponse")
+        self.assertIn("side(fits: false, leading: leading(size.width), bottom: bottom(size.width)) { answer(inner) }", face, "le coin déplié cachait la réponse")
         self.assertIn("WritingWindow(place: $writing, pad: pad, isOnCard: true", screen)
         self.assertIn('isOnCard ? "window.writing.review" : "window.writing.two"', zone, "la place choisie dans Étudier cachait les réponses")
         self.assertIn("boxes: 2, fingerDraws: fingerDraws).id(pad.id)", zone, "la fenêtre gardait la feuille de la carte d'avant")
         self.assertNotIn("WritingPad.shared.", zone.split("struct WritingCorner")[1], "la fenêtre des révisions vidait la feuille d'Étudier")
         self.assertIn('writingKey = "review.writing"', screen)
+        # Relecture Codex du 31/12/2026.
+        self.assertIn(".padding(.leading, writing == .corner ? WritingCorner.margin : 0)", screen, "la zone cachait une carte dessinée par son propriétaire")
+        self.assertIn("if place == .window {", zone.split("struct WritingCorner")[1].split("struct WritingWindow")[0], "la seconde case, cachée, s'effaçait à l'aveugle")
+        self.assertIn("if excluding == nil, let before, let current, before.id == current.id", screen, "« Cartes » vidait la feuille sans changer de question")
 
     def test_pencil_only_unless_asked_and_nothing_is_kept(self):
         zone = (APP / "Study/WritingZone.swift").read_text()

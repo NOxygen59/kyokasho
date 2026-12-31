@@ -73,8 +73,8 @@ enum WritingPlace: String {
 /// En haut à gauche d'un mot ou d'un kanji, en bas à gauche d'une carte de révision : un bouton, ou la zone dépliée.
 struct WritingCorner: View {
     private static let side: CGFloat = 176
-    /// Dépliée, avec ses boutons.
-    static let width = side + 12 + WritingPlace.buttonSize
+    /// Ce qu'elle prend à gauche d'une carte, dépliée, et en bas, repliée.
+    static let margin = 18 + side + 12 + WritingPlace.buttonSize + 16, foldedMargin: CGFloat = 74
     @Binding var place: WritingPlace
     var pad = WritingPad.shared
     let page: String?
@@ -83,7 +83,10 @@ struct WritingCorner: View {
     let fingerDraws: Bool
 
     var body: some View {
-        if place == .corner {
+        if place == .window {
+            // Les deux cases sont dans la fenêtre : ici, la seconde serait cachée, et « Effacer » la viderait aussi.
+            EmptyView()
+        } else if place == .corner {
             HStack(spacing: 12) {
                 WritingSheet(pad: pad, page: page, fingerDraws: fingerDraws).frame(width: Self.side, height: Self.side)
                 VStack {

@@ -14,7 +14,7 @@ def text(path):
 class Recette141Tests(unittest.TestCase):
     def test_local_translations_have_their_own_box_after_the_dictionary(self):
         rows = text("Dictionary/LookupPopup.swift").split("private var rows: [String: String]", 1)[1].split("\n    }\n", 1)[0]
-        self.assertIn("FrenchRow.box(words:", rows)
+        self.assertIn("FrenchRow.box(mine: shown(byAI: false), words: shown(byAI: true), texts: texts)", rows)
         self.assertIn('session.rowID("fr-0-0")', rows)
         renderer = (APP.parent / "Packages/KyokashoKit/Sources/DictionaryKit/GlossaryRenderer.swift").read_text(encoding="utf-8")
         self.assertIn("definitions(first, index: 0, source: source) + Self.frenchPlace", renderer)

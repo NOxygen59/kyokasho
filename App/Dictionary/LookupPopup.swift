@@ -183,7 +183,7 @@ final class LookupSession: ObservableObject {
     }
 
     /// Mots de l'onglet affiché : ceux du kanji quand aucun dictionnaire de kanji ne le connaît.
-    private var shownTerms: [TermResult] {
+    var shownTerms: [TermResult] {
         if case .terms(_, let results)? = current { return results }
         return []
     }
@@ -701,10 +701,12 @@ struct LookupPopup: View {
         let words = keptWords, texts = session.explanations.compactMap { explanation -> String? in
             if case .done(let french, _)? = session.texts[explanation.text] { return french } else { return nil }
         }
-        let byHand = texts.isEmpty && words.allSatisfy { word in !word.choices.contains { $0.text == word.text } }
-        let shown = words.map(\.text).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
+        // Ce qu'il a écrit lui-même n'est pas une réponse de l'IA : chacun son cadre.
+        func shown(byAI: Bool) -> [String] {
+            words.filter { word in word.choices.contains { $0.text == word.text } == byAI }.map(\.text).reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
+        }
         var rows = Dictionary(uniqueKeysWithValues: (session.linksKey.flatMap { session.links[$0]?.rows } ?? [:]).map { (session.rowID($0.key), $0.value) })
-        rows[session.rowID("fr-0-0")] = FrenchRow.box(words: shown, texts: texts, byHand: byHand)
+        rows[session.rowID("fr-0-0")] = FrenchRow.box(mine: shown(byAI: false), words: shown(byAI: true), texts: texts)
         return rows
         #else
         [:]
@@ -1061,7 +1063,7 @@ struct LookupPopup: View {
     /// Mots gardés pour le mot affiché, dans l'ordre de ses sens.
     private var keptWords: [KeptWord] {
         // Sans lecture : un kanji, ou un mot gardé avant qu'un dictionnaire donne la sienne.
-        let reading = session.tab == .word ? session.currentTerms.first?.reading ?? "" : ""
+        let reading = session.shownTerms.first?.reading ?? ""
         return session.senses.filter { $0.reading.isEmpty || $0.reading == reading }.compactMap { frenchWords.words[$0] }
     }
 

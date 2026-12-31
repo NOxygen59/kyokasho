@@ -54,8 +54,8 @@ final class ReaderController: NSObject, ObservableObject {
         // pas à chaque mot tapé.
         didSet {
             if let old = oldValue, old.id != openNote?.id { model.refreshNotesAfterPendingWrites() }
-            // Une autre note s'ouvre : le prochain toucher ne pose plus l'ancre de la précédente.
-            if let placing = placingAnchorFor, let openNote, openNote.id != placing.id { placingAnchorFor = nil }
+            // Note fermée, ou une autre ouverte : le prochain toucher ne pose plus son ancre.
+            if let placing = placingAnchorFor, openNote?.id != placing.id { placingAnchorFor = nil }
         }
     }
     /// Note qui attend son ancre : le prochain toucher sur la page la pose.

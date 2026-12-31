@@ -425,7 +425,7 @@ struct LibraryView: View {
                 ImagesToPDFView().environmentObject(model).preferredColorScheme(Theme.current.colorScheme)
             }
             // Fermeture des Réglages : la palette ou le style choisis s'appliquent à toute l'app (reconstruction).
-            .appSheet(isPresented: $showSettings, size: .wide, onDismiss: { themes.applyAppearance() }) {
+            .appSheet(isPresented: $showSettings, size: .wide, onDismiss: { themes.settingsClosed() }) {
                 SettingsView().environmentObject(themes).environmentObject(model).environmentObject(model.dictionary).environmentObject(model.review).preferredColorScheme(Theme.current.colorScheme)
             }
             .appSheet(isPresented: $showDrive) {
@@ -1458,9 +1458,12 @@ struct LibraryView: View {
         folderNaming = .rename(folder)
     }
 
-    /// Présente une fenêtre une fois le menu contextuel refermé.
+    /// Présente une fenêtre une fois le menu contextuel refermé, sauf si un livre s'est ouvert entre-temps.
     private func afterMenu(_ action: @escaping () -> Void) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: action)
+        let serial = model.openRequestSerial
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+            if model.openDocumentId == nil, model.openRequestSerial == serial { action() }
+        }
     }
 
     /// « Déplacer vers… » : dossiers de l'espace des documents, nouveau dossier, ou sortie du dossier. Une sélection qui
@@ -1613,20 +1616,17 @@ struct LibraryView: View {
     @ViewBuilder
     private func menu(for document: LibraryDocument) -> some View {
         // #93 : comme les autres actions du menu, attendre qu'il soit refermé.
-        Button {
-            let serial = model.openRequestSerial
-            afterMenu { if model.openRequestSerial == serial { model.openDocumentId = document.id } }
-        } label: { Label("Ouvrir", systemImage: "book") }
+        Button { afterMenu { model.openDocumentId = document.id } } label: { Label("Ouvrir", systemImage: "book") }
         if !document.capabilities.chat || !ownerUnlocked {
             // CBZ et mangas : ni chat ni mention de lecture IA. Mode propriétaire verrouillé : chat caché (DEC-03).
         } else if chatModelInstalled, DocumentKnowledge.isReady(document) {
             Button {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { ChatWindow.shared.documentId = document.id }
+                afterMenu { ChatWindow.shared.documentId = document.id }
             } label: { Label("Discuter du livre", systemImage: "bubble.left.and.bubble.right") }
         }
         if document.capabilities.study {
             Button {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { analyzing = document }
+                afterMenu { analyzing = document }
             } label: {
                 if let r = DocumentAnalysisService.shared.report(for: document.id), r.isMeasured {
                     Label("Texte du livre : fiabilité \(Int(r.reliability * 100)) %", systemImage: "doc.text.magnifyingglass")
@@ -1635,13 +1635,13 @@ struct LibraryView: View {
                 }
             }
             Button {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { ChatWindow.shared.loops = document.id }
+                afterMenu { ChatWindow.shared.loops = document.id }
             } label: { Label("Pages en boucle", systemImage: "repeat") }
         }
         // Revue DeepSeek (n°11) : même condition que « Créer des cartes de cette page » dans le lecteur (pas les CBZ).
         if document.capabilities.pageEditing {
             Button {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { cardsDocument = document }
+                afterMenu { cardsDocument = document }
             } label: { Label("Cartes de ce document", systemImage: "rectangle.stack") }
         }
         // P-28 E4 : le menu comptait jusqu'à 14 lignes ; ce qui sert moins souvent passe dans trois sous-menus.
@@ -1659,27 +1659,27 @@ struct LibraryView: View {
                     afterMenu { pageOneText = String(document.firstPageIndex + 1); settingPageOne = document }
                 } label: { Label("Définir la page 1…", systemImage: "1.circle") }
                 Button {
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { addingPages = document }
+                    afterMenu { addingPages = document }
                 } label: { Label("Ajouter des pages…", systemImage: "doc.badge.plus") }
                 Button {
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { editingPages = PageEditTarget(document: document, page: nil) }
+                    afterMenu { editingPages = PageEditTarget(document: document, page: nil) }
                 } label: { Label("Supprimer des pages…", systemImage: "trash") }
             } label: { Label("Pages", systemImage: "doc.on.doc") }
         }
         if document.capabilities.export {
             Menu {
                 Button {
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { exporting = document }
+                    afterMenu { exporting = document }
                 } label: { Label("Exporter…", systemImage: "square.and.arrow.up") }
                 Button {
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { exportingOvis = document }
+                    afterMenu { exportingOvis = document }
                 } label: { Label("Lectures IA…", systemImage: "doc.plaintext") }
             } label: { Label("Exporter", systemImage: "square.and.arrow.up") }
         }
         Divider()
         Button(role: .destructive) {
             // Le menu d'appui long doit finir de se fermer, sinon iOS ignore la fenêtre de confirmation.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { deleting = document }
+            afterMenu { deleting = document }
         } label: { Label("Supprimer", systemImage: "trash") }
     }
 

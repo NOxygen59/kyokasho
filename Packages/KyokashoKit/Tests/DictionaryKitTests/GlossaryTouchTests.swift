@@ -96,7 +96,7 @@ final class GlossaryTouchTests: XCTestCase {
             + "<script>\(GlossaryRenderer.script)</script></body></html>", baseURL: nil)
         let end = Date().addingTimeInterval(20)
         while Date() < end, (try? await view.evaluateJavaScript("typeof kyoFR")) as? String != "function" { try await Task.sleep(nanoseconds: 20_000_000) }
-        let box = try XCTUnwrap(FrenchRow.box(words: ["plafond"], texts: ["Partie haute d'une pièce."], byHand: false))
+        let box = try XCTUnwrap(FrenchRow.box(mine: [], words: ["plafond"], texts: ["Partie haute d'une pièce."]))
         let rows = String(decoding: try JSONEncoder().encode(["3.fr-0-0": box]), as: UTF8.self)
         let place = "(e=>e?e.parentElement.previousElementSibling.tagName+[...e.querySelectorAll('.ai li')].map(p=>p.textContent).join('|'):'rien')(document.querySelector('.w-fr'))"
         let shown = try await view.evaluateJavaScript("kyoFR(\(rows));\(place)") as? String

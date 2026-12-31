@@ -77,6 +77,21 @@ class AppWindowsWiringTests(unittest.TestCase):
             self.assertNotIn("@EnvironmentObject private var themes", text, name)
             self.assertIn("@ObservedObject private var themes: ThemeManager = ThemeManager.shared", text, name)
 
+    def test_late_actions_do_not_land_on_another_book(self):
+        """Relecture Codex du 31/12/2026 : une demande faite juste avant d'ouvrir un livre arrivait quand même."""
+        library = (APP / "Library/LibraryView.swift").read_text(encoding="utf-8")
+        after = library.split("private func afterMenu(", 1)[1].split("\n    }\n", 1)[0]
+        self.assertIn("if model.openDocumentId == nil, model.openRequestSerial == serial { action() }", after)
+        self.assertNotIn("asyncAfter", library.split("private func menu(for document: LibraryDocument)", 1)[1].split("private func shelfPicker", 1)[0])
+        reader = (APP / "Reader/ReaderController.swift").read_text(encoding="utf-8")
+        self.assertIn("if let placing = placingAnchorFor, openNote?.id != placing.id { placingAnchorFor = nil }", reader)
+
+    def test_closing_the_settings_does_not_cut_a_chat_for_a_text_size(self):
+        themes, library = (APP / "Design/Themes.swift").read_text(encoding="utf-8"), (APP / "Library/LibraryView.swift").read_text(encoding="utf-8")
+        self.assertIn("onDismiss: { themes.settingsClosed() }", library)
+        self.assertIn("if appliedChoice == choice { applyTextSizeIfIdle() } else { applyAppearance() }", themes)
+        self.assertNotIn("textSizeCategory", themes.split("private var choice: String {", 1)[1].split("\n    }\n", 1)[0])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -125,6 +125,9 @@ struct ReviewScreen: View {
                     CardWebView(html: CardHTML.page(css: template.css, body: showAnswer ? sides.back : sides.front), mediaRoot: review.store.mediaRoot,
                                 autoplay: showAnswer ? CardHTML.sounds(in: sides.back).filter { !frontSounds.contains($0) } : frontSounds,
                                 onTap: { if !showAnswer { reveal() } })
+                        // Sa page prend la place que « Écrire » lui laisse : rien n'est caché dessous.
+                        .padding(.leading, writing == .corner ? WritingCorner.margin : 0)
+                        .padding(.bottom, writing == .folded ? WritingCorner.foldedMargin : 0)
                         .atelierPanel()
                         .overlay(alignment: .bottomLeading) { WritingCorner(place: $writing, pad: pad, page: nil, isOnCard: true, fingerDraws: model.drawWithFinger).padding(18) }
                 }
@@ -324,6 +327,7 @@ struct ReviewScreen: View {
 
     // FDR-6.4 : accès base sur le fil principal → tâche de fond (aussi `answer`). Voir § 6 étape 6.
     private func advance(excluding: Int64?) {
+        let before = current
         refreshCounts()
         do {
             switch try review.store.next(grammarOnly: grammarOnly, settings: review.settings, now: Date(), excluding: excluding) {
@@ -342,9 +346,12 @@ struct ReviewScreen: View {
             self.error = error.localizedDescription
             current = nil
         }
+        shownAt = Date()
+        // Retour de « Cartes » sur la même question : son dos et ce qui est écrit restent.
+        if excluding == nil, let before, let current, before.id == current.id, before.fields == current.fields,
+           before.templateId == current.templateId, before.reps == current.reps { return }
         showAnswer = false
         pad = WritingPad()
-        shownAt = Date()
     }
 
     private func answer(_ grade: Grade) {

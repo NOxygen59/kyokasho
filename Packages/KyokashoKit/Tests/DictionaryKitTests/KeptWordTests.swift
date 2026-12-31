@@ -129,13 +129,18 @@ final class KeptWordTests: XCTestCase {
     }
 
     func testKeptWordIsEscapedInThePage() {
-        let box = FrenchRow.box(words: ["<b>\"x\"</b>"], texts: ["<i>y</i>\nz"], byHand: false) ?? ""
+        let box = FrenchRow.box(mine: [], words: ["<b>\"x\"</b>"], texts: ["<i>y</i>\nz"]) ?? ""
         XCTAssertTrue(box.contains("&lt;b&gt;") && box.contains("<li>&lt;i&gt;y&lt;/i&gt;</li><li>z</li>") && box.contains("Traduction de l'IA de l'iPad"))
         XCTAssertFalse(box.contains("<b>\"x") || box.contains("<i>"))
-        XCTAssertTrue(FrenchRow.box(words: ["x"], texts: [], byHand: true)?.contains("Ta traduction") == true)
-        XCTAssertNil(FrenchRow.box(words: [], texts: ["\n "], byHand: false))
+        // Son mot et la réponse de l'IA : chacun son cadre, chacun son bouton.
+        let both = (FrenchRow.box(mine: ["<x>"], words: [], texts: ["y"]) ?? "").components(separatedBy: "<div class=\"ai\">")
+        XCTAssertEqual(both.count, 2)
+        XCTAssertTrue(both[0].contains("Ta traduction") && both[0].contains("Modifier") && both[0].contains("<li>&lt;x&gt;</li>"))
+        XCTAssertTrue(both.last?.contains("Refaire") == true && both.last?.contains("&lt;x&gt;") == false)
+        XCTAssertFalse(FrenchRow.box(mine: ["x"], words: [], texts: [])?.contains("Traduction de l'IA") == true)
+        XCTAssertNil(FrenchRow.box(mine: [], words: [], texts: ["\n "]))
         // Un point par sens, sans doubler le tiret de l'IA ni laisser de point vide.
-        XCTAssertTrue(FrenchRow.box(words: [], texts: ["- un\n\n・ deux", "peut-être - trois"], byHand: false)?.contains("<ul class=\"senses\"><li>un</li><li>deux</li><li>peut-être - trois</li></ul>") == true)
+        XCTAssertTrue(FrenchRow.box(mine: [], words: [], texts: ["- un\n\n・deux", "peut-être - trois"])?.contains("<ul class=\"senses\"><li>un</li><li>deux</li><li>peut-être - trois</li></ul>") == true)
         XCTAssertTrue(FrenchRow.isSingleWord("linteau"))
         XCTAssertFalse(FrenchRow.isSingleWord("date de livraison"))
     }

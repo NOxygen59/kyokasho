@@ -447,10 +447,16 @@ final class ThemeManager: ObservableObject {
     /// observe ce gestionnaire. Les palettes d'espace en font partie : sans elles, choisir « Comme la palette générale »
     /// ou une autre carte d'espace ne reconstruisait rien à la fermeture des Réglages (recette iPad 1.5.0, point 2.3).
     var appearanceRevision: String {
-        let spaces = LibrarySpace.allCases.map { $0.rawValue + "=" + (spacePalettes[$0] ?? "") }.joined(separator: ",")
         // La taille de texte d'iOS en fait partie : `Atelier.font` la lit à la construction des vues (P-2).
-        return theme.id + "|" + spaces + "|" + Atelier.textSizeCategory.rawValue + (night ? "|nuit" : "")
+        choice + "|" + Atelier.textSizeCategory.rawValue
     }
+
+    /// La même, sans la taille de texte : ce qui se choisit dans les Réglages.
+    private var choice: String {
+        let spaces = LibrarySpace.allCases.map { $0.rawValue + "=" + (spacePalettes[$0] ?? "") }.joined(separator: ",")
+        return theme.id + "|" + spaces + (night ? "|nuit" : "")
+    }
+    private var appliedChoice = ""
 
     /// Thème réellement affiché : change aussi quand on passe d'un espace à l'autre (`themeRevision`).
     var effectiveRevision: String { effectiveTheme.id + (night ? "|nuit" : "") }
@@ -460,7 +466,13 @@ final class ThemeManager: ObservableObject {
     /// la faire pendant le choix fermerait la feuille Réglages (revue Claude de 41e2ba5, constat 1).
     @Published private(set) var appliedAppearance: String = ""
 
+    /// Fermeture des Réglages. Rien de choisi : une taille de texte reçue pendant un chat attend encore sa fin.
+    func settingsClosed() {
+        if appliedChoice == choice { applyTextSizeIfIdle() } else { applyAppearance() }
+    }
+
     func applyAppearance() {
+        appliedChoice = choice
         if appliedAppearance != appearanceRevision {
             effectiveTheme.style.applyToNavigationBars()
             appliedAppearance = appearanceRevision
@@ -485,7 +497,7 @@ final class ThemeManager: ObservableObject {
         }
         refreshEffectiveTheme()
         effectiveTheme.style.applyToNavigationBars()
-        appliedAppearance = appearanceRevision
+        (appliedAppearance, appliedChoice) = (appearanceRevision, choice)
         Self.shared = self
         // Créé une seule fois (`@StateObject` de l'app) : les observateurs vivent autant que l'app. Plusieurs
         // notifications au même plafond ne reconstruisent rien (`applyAppearance` compare la révision).

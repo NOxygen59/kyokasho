@@ -50,8 +50,8 @@ struct CardFace: View {
     var body: some View {
         GeometryReader { geo in
             let size = CGSize(width: Self.width(in: geo.size.width), height: min(max(0, geo.size.height - 24), 560)), inner = max(0, size.width - 56 - leading(size.width))
-            Flip(angle: showAnswer ? 180 : 0, front: side(fits: step == .write, leading: leading(size.width)) { question(inner, size.height) },
-                 back: side(fits: false, leading: leading(size.width)) { answer(inner) })
+            Flip(angle: showAnswer ? 180 : 0, front: side(fits: step == .write, leading: leading(size.width), bottom: bottom(size.width)) { question(inner, size.height) },
+                 back: side(fits: false, leading: leading(size.width), bottom: bottom(size.width)) { answer(inner) })
                 .animation(reduceMotion ? nil : .easeInOut(duration: 0.4), value: showAnswer)
                 .frame(width: size.width, height: size.height)
                 .background { pile }
@@ -79,7 +79,10 @@ struct CardFace: View {
     private func offersCorner(_ width: CGFloat) -> Bool { step != .write && width >= 640 }
 
     /// Marge à gauche du texte : le coin déplié ne cache rien.
-    private func leading(_ width: CGFloat) -> CGFloat { offersCorner(width) && writing == .corner ? 18 + WritingCorner.width + 16 : 56 }
+    private func leading(_ width: CGFloat) -> CGFloat { offersCorner(width) && writing == .corner ? WritingCorner.margin : 56 }
+
+    /// Marge en bas : un long texte s'arrête au-dessus du bouton « Écrire ».
+    private func bottom(_ width: CGFloat) -> CGFloat { offersCorner(width) && writing == .folded ? WritingCorner.foldedMargin : 28 }
 
     private func showWriting() { if step == .write { written = pad.picture(boxes: word.count) } }
 
@@ -205,9 +208,9 @@ struct CardFace: View {
     // MARK: - La carte
 
     /// `fits` : la zone d'écriture prend la place qui reste ; ailleurs, un contenu trop long défile.
-    private func side<Content: View>(fits: Bool, leading: CGFloat, @ViewBuilder _ content: () -> Content) -> some View {
+    private func side<Content: View>(fits: Bool, leading: CGFloat, bottom: CGFloat, @ViewBuilder _ content: () -> Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: Atelier.radius, style: .continuous)
-        let inner = VStack(spacing: 18, content: content).padding(.leading, leading).padding(.trailing, 56).padding(.top, steps.count > 1 ? 64 : 28).padding(.bottom, 28).frame(maxWidth: .infinity)
+        let inner = VStack(spacing: 18, content: content).padding(.leading, leading).padding(.trailing, 56).padding(.top, steps.count > 1 ? 64 : 28).padding(.bottom, bottom).frame(maxWidth: .infinity)
         return Group {
             if fits { inner } else { ViewThatFits(in: .vertical) { inner; ScrollView { inner } } }
         }
