@@ -148,7 +148,7 @@ public struct ReleaseNotes: Equatable, Sendable, Identifiable {
     /// La version en cours de préparation : seulement ce qu'elle change (décision de NOxygen59 du 04/11/2026). C'est
     /// elle que montre la fenêtre « Nouveautés » ; les versions précédentes vont dans `ReleaseHistory`.
     public static let current = ReleaseNotes("1.9.3", "2026-12-31", published: false, String(localized: "Écrire pendant les révisions", bundle: .main), added: [
-            String(localized: "Cartes : « Écrire », en bas à gauche, ouvre une case pour écrire à la main à chaque étape. Ce que tu écris reste visible avec la réponse. Une fenêtre donne deux cases.", bundle: .main),
+            String(localized: "Cartes : « Écrire », en bas à gauche, ouvre une case pour écrire à la main, et une fenêtre en donne deux. À l'étape de l'écriture, la case est déjà sur la carte. Ce que tu écris reste visible avec la réponse.", bundle: .main),
             String(localized: "Fiche d'un mot : les traductions de l'IA de l'iPad ont leur propre cadre sous le dictionnaire, avec un point par traduction.", bundle: .main),
         ], fixed: [
             String(localized: "Thèmes : correction d'un arrêt de l'app au choix d'un thème.", bundle: .main),

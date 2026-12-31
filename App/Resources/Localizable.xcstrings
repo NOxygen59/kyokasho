@@ -140,11 +140,11 @@
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "复习时也能手写" } }
       }
     },
-    "Cartes : « Écrire », en bas à gauche, ouvre une case pour écrire à la main à chaque étape. Ce que tu écris reste visible avec la réponse. Une fenêtre donne deux cases.": {
+    "Cartes : « Écrire », en bas à gauche, ouvre une case pour écrire à la main, et une fenêtre en donne deux. À l'étape de l'écriture, la case est déjà sur la carte. Ce que tu écris reste visible avec la réponse.": {
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Cards: “Write”, at the bottom left, opens a box for handwriting at every step. What you write stays visible with the answer. A window gives two boxes." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Cartes : « Écrire », en bas à gauche, ouvre une case pour écrire à la main à chaque étape. Ce que tu écris reste visible avec la réponse. Une fenêtre donne deux cases." } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "卡片：左下角的“书写”在每个阶段都能打开手写格。写下的内容会和答案一起显示。窗口模式有两个格子。" } }
+        "en": { "stringUnit": { "state": "translated", "value": "Cards: “Write”, at the bottom left, opens a box for handwriting, and a window gives two. At the writing step, the box is already on the card. What you write stays visible with the answer." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Cartes : « Écrire », en bas à gauche, ouvre une case pour écrire à la main, et une fenêtre en donne deux. À l'étape de l'écriture, la case est déjà sur la carte. Ce que tu écris reste visible avec la réponse." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "卡片：左下角的“书写”可打开手写格，窗口模式有两个格子。在书写阶段，格子已经在卡片上。写下的内容会和答案一起显示。" } }
       }
     },
     "Fiche d'un mot : les traductions de l'IA de l'iPad ont leur propre cadre sous le dictionnaire, avec un point par traduction.": {
