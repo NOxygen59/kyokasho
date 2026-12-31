@@ -55,6 +55,8 @@ struct ReaderTabsHost: View {
         // Lecteur ouvert depuis la bibliothèque avec déjà assez d'onglets : prévenir une fois à l'ouverture.
         .onAppear {
             Diagnostics.log("lecteur affiché", "lecteur")
+            // L'accueil reste dessous : son livre survolé ne doit plus répondre au clic droit.
+            SecondaryClick.shared.forget()
             if model.tabs.showsMemoryWarning { showNotice() }
         }
         .onDisappear { hideTask?.cancel() }

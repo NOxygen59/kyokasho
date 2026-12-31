@@ -335,6 +335,9 @@ struct Theme: Identifiable, Equatable {
 /// rafraîchissent l'interface sans remplacer sa racine, afin de conserver les fenêtres et la navigation en cours.
 @MainActor
 final class ThemeManager: ObservableObject {
+    /// Celui que `KyokashoApp` crée après la restauration, pour les vues qui ne peuvent pas compter sur l'environnement.
+    private(set) static var shared: ThemeManager!
+
     @Published private(set) var theme: Theme
     @Published private(set) var effectiveTheme: Theme
     @Published private(set) var appearance = ThemeAppearance.stored
@@ -481,6 +484,7 @@ final class ThemeManager: ObservableObject {
         refreshEffectiveTheme()
         effectiveTheme.style.applyToNavigationBars()
         appliedAppearance = appearanceRevision
+        Self.shared = self
         // Créé une seule fois (`@StateObject` de l'app) : les observateurs vivent autant que l'app. Plusieurs
         // notifications au même plafond ne reconstruisent rien (`applyAppearance` compare la révision).
         observers = [
@@ -536,7 +540,7 @@ extension Color {
 struct ThemePickerView: View {
     /// iPad : le manga peut garder son propre thème.
     @State private var editsManga = false
-    @EnvironmentObject private var themes: ThemeManager
+    @ObservedObject private var themes: ThemeManager = ThemeManager.shared // voir `ThemeAppearancePicker`
     @AppStorage("appearance.themePatterns") private var patternsEnabled = true
     @AppStorage(ThemeScene.readerKey) private var readerDecor = true
 

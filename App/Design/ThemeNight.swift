@@ -72,7 +72,8 @@ extension Color {
 
 /// Interrupteur des Réglages → Thèmes.
 struct ThemeAppearancePicker: View {
-    @EnvironmentObject private var themes: ThemeManager
+    // Pas par l'environnement : sur iPad (iOS 16.6.1), il manquait ici pendant un changement de thème, et l'app s'arrêtait (31/12/2026).
+    @ObservedObject private var themes: ThemeManager = ThemeManager.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {

@@ -28,6 +28,15 @@ FROZEN_CALLERS = {
     "App/KyokashoApp.swift": "e5864c26a9c03d7c1ab41918de685480c4de49e9b303f959f957c771e72b36a2",
     "App/AppModel.swift": "60d9b614161e1194f2941c7537ee9e2ebfa8eb45072f8c06b65e4fa4bb6330c2",
 }
+# Message au singulier pour une seule page (accord de NOxygen59 du 31/12/2026) : le reste du fichier ne change pas.
+ONE_PAGE_MESSAGE = (
+    ('                if selected.count == 1 {\n                    Text("Page \\(labels(selected.sorted())). Elle sera retirée du document. '
+     'Pendant 30 jours, tu pourras la restaurer avec ses notes, dessins et analyses ; ensuite elle sera effacée. '
+     'Les cartes de révision sont gardées.")\n                } else {\n                    Text("Pages ',
+     '                Text("Pages '),
+    ('ensuite elles seront effacées. Les cartes de révision sont gardées.")\n                }\n',
+     'ensuite elles seront effacées. Les cartes de révision sont gardées.")\n'),
+)
 # Fenêtres dessinées par l'app (demande de NOxygen59 du 29/12/2026, maquette acceptée le même jour) : seuls ces mots ont
 # changé. Remis à l'ancien nom, chaque fichier doit retrouver l'empreinte de la base.
 WINDOW_NAMES = (
@@ -173,7 +182,7 @@ class DiagnosticE4L10WiringTests(unittest.TestCase):
     def test_frozen_callers_and_pending_unchanged(self):
         for name, digest in FROZEN_CALLERS.items():
             content = raw(ROOT / name)
-            for now, then in WINDOW_NAMES + QUIET_ANNOUNCES:
+            for now, then in WINDOW_NAMES + QUIET_ANNOUNCES + ONE_PAGE_MESSAGE:
                 content = content.replace(now, then)
             self.assertEqual(hashlib.sha256(content.encode()).hexdigest(), digest, name)
         text = raw(PAGESHIFT)

@@ -267,7 +267,7 @@ private struct SubMenuRow<Label: View, Content: View>: View {
 }
 
 /// Clic droit d'une souris ou d'un trackpad : SwiftUI ne le donne pas. La vue survolée se déclare, la fenêtre écoute le clic.
-@MainActor private final class SecondaryClick: NSObject, UIGestureRecognizerDelegate {
+@MainActor final class SecondaryClick: NSObject, UIGestureRecognizerDelegate {
     static let shared = SecondaryClick()
     private var hovered: (id: UUID, open: () -> Void)?
     private var windows = NSHashTable<UIWindow>.weakObjects()
@@ -278,6 +278,8 @@ private struct SubMenuRow<Label: View, Content: View>: View {
             for window in scene.windows where !windows.contains(window) {
                 let click = UITapGestureRecognizer(target: self, action: #selector(clicked))
                 click.buttonMaskRequired = .secondary
+                // iOS ne lit ce bouton que pour une souris : un doigt ou le Pencil passerait pour un clic droit.
+                click.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.indirectPointer.rawValue)]
                 click.cancelsTouchesInView = false
                 click.delegate = self
                 window.addGestureRecognizer(click)
@@ -287,6 +289,9 @@ private struct SubMenuRow<Label: View, Content: View>: View {
     }
 
     func leave(_ id: UUID) { if hovered?.id == id { hovered = nil } }
+
+    /// Un écran vient couvrir la vue survolée : elle peut ne jamais apprendre que le pointeur l'a quittée.
+    func forget() { hovered = nil }
 
     @objc private func clicked() { hovered?.open() }
 

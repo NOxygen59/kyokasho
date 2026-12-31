@@ -60,6 +60,21 @@ class AppWindowsWiringTests(unittest.TestCase):
     def test_screens_below_a_window_ignore_its_keyboard(self):
         self.assertIn(".appScreenRoot()", code(APP / "KyokashoApp.swift"))
 
+    def test_only_a_pointer_opens_a_menu_by_right_click(self):
+        """Essai iPad 1.9.2 : un doigt dans le lecteur ouvrait le menu du livre survolé sur l'accueil, resté dessous."""
+        menu = (APP / "Design/AppMenu.swift").read_text(encoding="utf-8")
+        self.assertEqual(menu.count("buttonMaskRequired"), 1)
+        self.assertIn("click.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.indirectPointer.rawValue)]", menu)
+        host = (APP / "Reader/DocumentTabsBar.swift").read_text(encoding="utf-8")
+        self.assertIn("SecondaryClick.shared.forget()", host[host.index(".onAppear {"):host.index(".onDisappear {")])
+
+    def test_theme_settings_do_not_rely_on_the_environment(self):
+        """Plantage iPad 1.9.2 (iOS 16.6.1) : `ThemeManager` absent de l'environnement dans `ThemeAppearancePicker`."""
+        for name in ("Design/ThemeNight.swift", "Design/Themes.swift"):
+            text = (APP / name).read_text(encoding="utf-8")
+            self.assertNotIn("@EnvironmentObject private var themes", text, name)
+            self.assertIn("@ObservedObject private var themes: ThemeManager = ThemeManager.shared", text, name)
+
 
 if __name__ == "__main__":
     unittest.main()
