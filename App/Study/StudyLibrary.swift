@@ -627,7 +627,7 @@ final class StudyLibrary: ObservableObject {
         }
         choices = changed.books[place].reserving(choices)
         do {
-            if case .corrected = verdict { try Self.folder.save(changed.books[place], choices) } else { try Self.folder.save(choices, for: id) }
+            if case .corrected = verdict { try Self.folder.save(changed.books[place], choices, isEdit: true) } else { try Self.folder.save(choices, for: id) }
         } catch {
             Diagnostics.failure("etude_choix_ecriture", zone: .revision, error: error, documentId: id)
             return false

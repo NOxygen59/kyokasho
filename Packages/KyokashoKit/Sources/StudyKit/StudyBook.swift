@@ -173,7 +173,7 @@ public struct StudyBook: Codable, Identifiable, Sendable {
 
 /// Les choix de NOxygen59 et les phrases gardées pour l'examen. Une relecture du livre n'y touche pas.
 public struct StudyChoices: Codable, Equatable, Sendable {
-    public struct Correction: Codable, Equatable, Sendable {
+    public struct Correction: Codable, Hashable, Sendable {
         /// Phrase telle que lue par l'IA : la correction ne vaut que pour elle.
         public let original, ja, reading: String
         public init(original: String, ja: String, reading: String) { (self.original, self.ja, self.reading) = (original, ja, reading) }
@@ -201,8 +201,8 @@ public struct StudyChoices: Codable, Equatable, Sendable {
     /// Les choix dont la phrase n'est pas dans le livre : sa liste a été coupée entre deux lignes, et le reste se lit comme si de rien n'était.
     func missing(in book: StudyBook) -> Set<String> { reserved.union(approved).union(rejected).union(corrected.keys).subtracting(book.sentences.map(\.id)) }
 
-    /// Une phrase corrigée à la main que `next` n'a plus : personne d'autre ne sait ce qui avait été écrit.
-    func losesCorrection(in next: StudyChoices) -> Bool { !Set(corrected.values.map(\.original)).isSubset(of: next.corrected.values.map(\.original)) }
+    /// Une correction faite à la main que `next` n'a plus, telle quelle : personne d'autre ne sait ce qui avait été écrit.
+    func losesCorrection(in next: StudyChoices) -> Bool { !Set(corrected.values).isSubset(of: next.corrected.values) }
 
     /// Sans ceux dont la phrase manque.
     public func known(in book: StudyBook) -> StudyChoices {

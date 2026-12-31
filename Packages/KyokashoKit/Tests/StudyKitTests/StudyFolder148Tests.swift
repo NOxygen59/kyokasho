@@ -259,6 +259,39 @@ final class StudyFolder148Tests: XCTestCase {
         XCTAssertEqual(try aside, [choices])
     }
 
+    /// La même phrase corrigée autrement dans les deux livres : celle de la destination reste, l'autre n'est pas perdue.
+    func testTwoCorrectionsOfOneSentenceAreBothKept() throws {
+        let whole = try folder.book("source"), choices = try folder.choices("source")
+        var there = ManualReader.applying(choices, to: whole, tokens: nil), other = choices
+        (there.id, there.control) = ("cible", 9)
+        for (id, one) in choices.corrected {
+            other.corrected[id] = .init(original: one.original, ja: one.ja + "！", reading: one.reading)
+            there.sentences = there.sentences.map { sentence in
+                var sentence = sentence
+                if sentence.id == id { sentence.ja = one.ja + "！" }
+                return sentence
+            }
+        }
+        try folder.save(there, other)
+        try folder.move(from: "source", to: "cible")
+        XCTAssertEqual(try folder.choices("cible").corrected, other.corrected)
+        XCTAssertEqual(try aside, [choices])
+    }
+
+    /// Deux exemplaires d'une phrase, corrigés chacun à sa façon, dont un seul reste dans la nouvelle lecture ; une retouche voulue ne garde rien.
+    func testCorrectionsOfTwinsAreNotMergedSilently() throws {
+        var whole = try folder.book("source"), choices = try folder.choices("source")
+        let id = try XCTUnwrap(choices.corrected.keys.first), one = try XCTUnwrap(choices.corrected[id])
+        whole.sentences[0].ja = one.original
+        choices.corrected[whole.sentences[0].id] = .init(original: one.original, ja: "空です。", reading: "そらです")
+        try folder.save(whole, choices, isEdit: true)
+        XCTAssertEqual(try aside, [])
+        var short = whole
+        short.sentences = [whole.sentences[0]]
+        try folder.save(short, choices.following(whole, to: short))
+        XCTAssertEqual(try aside, [choices])
+    }
+
     /// Une copie rangée sous le nom d'un autre examen ne dit rien de celui-ci.
     func testADraftIsNotDroppedForTheCopyOfAnother() throws {
         let draft = try XCTUnwrap(folder.draft())

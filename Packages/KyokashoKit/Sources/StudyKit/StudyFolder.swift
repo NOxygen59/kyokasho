@@ -79,8 +79,8 @@ public struct StudyFolder: Sendable {
     /// Le livre, ses choix et son français d'un seul geste : préparés à côté, puis échangés avec l'ancien dossier. Interrompu, l'ancien
     /// reste entier. Sans `choices`, ceux du disque restent ; le français du disque est complété, jamais perdu.
     /// `isRepair` : l'ancien dossier, abîmé, n'est pas lu ; il est gardé à côté, dans le même geste. Il l'est aussi, d'où que vienne le
-    /// nouveau, quand une correction faite à la main n'a pas retrouvé sa phrase.
-    public func save(_ book: StudyBook, _ choices: StudyChoices? = nil, isRepair: Bool = false) throws {
+    /// nouveau, quand une correction faite à la main n'a pas retrouvé sa phrase. `isEdit` : la correction vient d'être refaite, exprès.
+    public func save(_ book: StudyBook, _ choices: StudyChoices? = nil, isRepair: Bool = false, isEdit: Bool = false) throws {
         guard Self.isSafe(book.id) else { throw CocoaError(.fileWriteInvalidFileName) }
         let choices = try choices ?? self.choices(book.id), french = isRepair ? book.french : try self.french(book.id).merging(book.french) { _, new in new }
         let target = self.folder(book.id), folder = books.appendingPathComponent(".en-cours-" + book.id, isDirectory: true)
@@ -97,7 +97,7 @@ public struct StudyFolder: Sendable {
         if !french.isEmpty { try write(Self.encoder.encode(french), folder.appendingPathComponent("francais.json")) }
         try write(Self.encoder.encode(book.pages), folder.appendingPathComponent("pages.json"))
         guard FileManager.default.fileExists(atPath: target.path) else { return try FileManager.default.moveItem(at: folder, to: target) }
-        let keepsOld = isRepair || (try? self.choices(book.id))?.losesCorrection(in: choices) ?? true
+        let keepsOld = isRepair || !isEdit && (try? self.choices(book.id))?.losesCorrection(in: choices) ?? true
         _ = try keepsOld ? FileManager.default.replaceItemAt(target, withItemAt: folder, backupItemName: Self.asideName(book.id), options: .withoutDeletingBackupItem) : FileManager.default.replaceItemAt(target, withItemAt: folder)
     }
 
