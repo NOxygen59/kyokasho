@@ -916,7 +916,7 @@ final class ReaderController: NSObject, ObservableObject {
                     window += piece
                     f = NSMaxRange(r)
                 }
-                let wordStart = await wordStart(in: window, at: back.count)
+                let wordStart = await wordStart(in: TwinKanji.plain(window), at: back.count)
                 var j = wordStart < back.count ? back[wordStart] : i
                 while j < ns.length, text.count < maxLength {
                     let range = ns.rangeOfComposedCharacterSequence(at: j)
@@ -928,6 +928,7 @@ final class ReaderController: NSObject, ObservableObject {
                     rects.append(pdfView.convert(bounds, from: page))
                     j = NSMaxRange(range)
                 }
+                text = TwinKanji.plain(text)
                 if !text.trimmingCharacters(in: .whitespaces).isEmpty {
                     let line = page.selectionForLine(at: pagePoint)
                     let context = LookupContext(source: source, presentedIndex: index,

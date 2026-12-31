@@ -4,7 +4,7 @@
 import Foundation
 
 /// Certains PDF écrivent 日, 手 ou 長 avec les signes jumeaux des « clés » d'Unicode (⽇, ⼿, ⻑) : même dessin, mais ni l'analyseur,
-/// ni le dictionnaire, ni la recherche ne les connaissent. Un signe pour un signe, de même longueur : les positions ne bougent pas.
+/// ni le dictionnaire, ni la recherche ne les connaissent. Un signe affiché pour un signe affiché.
 public enum TwinKanji {
     /// Ceux qu'Unicode ne relie à rien, ou à une forme qui n'est pas japonaise (戶, 黑).
     private static let japanese = zip("⼾⿊⾭⿈⿆⿒⺟⺠⻁⻄⻆⻑⻘⻝⻤⻨⻩⻭⻯⻲", "戸黒青黄麦歯母民虎西角長青食鬼麦黄歯竜亀")
@@ -26,8 +26,10 @@ public enum TwinKanji {
         return out
     }()
 
-    /// Le texte avec les kanji ordinaires.
+    /// Le texte avec les kanji ordinaires, et ば d'un seul tenant : sur iPad (pas sur Mac), PDFKit le rend en deux (は puis ゛) dans certains
+    /// livres. Les kanji gardent leur longueur, pas ces kana : une position en UTF-16 ne vaut que pour le texte d'où elle vient.
     public static func plain(_ text: String) -> String {
+        let text = text.unicodeScalars.contains { $0.value == 0x3099 || $0.value == 0x309A } ? text.precomposedStringWithCanonicalMapping : text
         guard text.unicodeScalars.contains(where: { (0x2E80...0x2FD5).contains($0.value) }) else { return text }
         return String(text.map { kanji[$0] ?? $0 })
     }

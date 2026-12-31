@@ -34,8 +34,8 @@ public enum Furigana {
     nonisolated(unsafe) private static var storedAnalyzer: (@Sendable (String) -> [(range: NSRange, reading: String)])?
 
     // FDR-N : même contrôle MeCab / dictionnaire pour les furigana de la page (le dictionnaire est dans l'app : passer un second analyseur ou un callback). Voir § 6 Fiabilité N.
-    public static func rubies(for text: String) -> [Ruby] {
-        let text = TwinKanji.plain(text), ns = text as NSString
+    public static func rubies(for original: String) -> [Ruby] {
+        let text = TwinKanji.plain(original), ns = text as NSString
         guard ns.length > 0, text.contains(where: isKanji) else { return [] }
         // Index UTF-16 → index de graphème (les boîtes OCR sont par graphème).
         var graphemeAt = [Int](repeating: 0, count: ns.length + 1)
@@ -87,7 +87,13 @@ public enum Furigana {
                 result.append(Ruby(range: graphemeAt[start]..<graphemeAt[end], utf16: zone, reading: family ?? kana))
             }
         }
-        return result
+        guard original.utf16.count != ns.length else { return result }
+        // Les places se disent dans le texte donné, plus long que celui qui est lu.
+        let starts = original.reduce(into: [0]) { $0.append($0[$0.count - 1] + $1.utf16.count) }
+        return result.map { ruby in
+            let start = starts[ruby.range.lowerBound]
+            return Ruby(range: ruby.range, utf16: NSRange(location: start, length: starts[ruby.range.upperBound] - start), reading: ruby.reading)
+        }
     }
 
     /// Lecture, dans son texte, du mot fait des `count` premiers signes ; `nil` si un kanji y reste sans lecture ou si un mot du texte en dépasse.
@@ -161,6 +167,8 @@ public enum Furigana {
             case ("月", "つき"): return number == nil ? reading : "がつ"
             case ("頃", "ころ"): return previous.last.map(isKanji) == true ? "ごろ" : reading
             case ("雨", "う"): return "あめ"
+            case ("来", "き"): return follows("させ") ? "こ" : reading
+            case ("来さ", "きたさ"): return follows("せ") ? "こさ" : reading
             case ("入り", "いり"): return ends("お") ? "はいり" : reading
             case ("一", "いち") where follows("つ", "晩"): return "ひと"
             case ("年", "ねん"):

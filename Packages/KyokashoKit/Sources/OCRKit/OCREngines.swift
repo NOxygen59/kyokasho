@@ -292,7 +292,7 @@ public struct PDFTextEngine: OCREngine {
     }
 
     private static func extract(_ page: PDFPage, start: Date, engine id: String) throws -> OCRPage {
-        guard let string = page.string.map(TwinKanji.plain), isEnoughText(string) else { throw OCRError.noTextLayer }
+        guard let string = page.string, isEnoughText(string) else { throw OCRError.noTextLayer }
         let box = page.bounds(for: .cropBox)
         let ns = string as NSString
         var lines: [OCRLine] = []
@@ -321,7 +321,7 @@ public struct PDFTextEngine: OCREngine {
         var previous: CGRect?
         while i < ns.length {
             let range = ns.rangeOfComposedCharacterSequence(at: i)
-            let piece = ns.substring(with: range)
+            let piece = TwinKanji.plain(ns.substring(with: range))
             i = NSMaxRange(range)
             if piece == "\n" || piece == "\r" || piece == "\r\n" { flush(); previous = nil; continue }
             let r = page.textBounds(range)

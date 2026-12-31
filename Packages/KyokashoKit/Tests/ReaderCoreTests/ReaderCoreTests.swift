@@ -365,6 +365,8 @@ final class TwinKanjiTests: XCTestCase {
         XCTAssertEqual(TwinKanji.plain("昨\u{2F47}は\u{2ED1}い\u{2F3E}と\u{2FCA}い\u{2F9E}"), "昨日は長い戸と黒い車")
         XCTAssertEqual(TwinKanji.plain("か\u{3099} abc 日"), "か\u{3099} abc 日")
         // La recherche d'un livre essaie aussi les signes jumeaux.
+        // Sur iPad, PDFKit sépare la voyelle de son signe (は, ゛) : un seul signe rendu, comme l'attend l'analyseur.
+        XCTAssertEqual(TwinKanji.plain("来れは\u{3099}、ハ\u{309A}ン").unicodeScalars.count, 6)
         XCTAssertEqual(TwinKanji.twins("日本の長い車"), "\u{2F47}本の\u{2ED1}い\u{2F9E}")
         XCTAssertEqual(TwinKanji.twins("ひらがな"), "ひらがな")
         // Les positions ne bougent pas.

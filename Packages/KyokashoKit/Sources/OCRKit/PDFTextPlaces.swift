@@ -10,13 +10,12 @@ public extension PDFPage {
     func textBounds(_ range: NSRange) -> CGRect { selection(for: range)?.bounds(for: self) ?? .zero }
 }
 
-/// Le texte d'une page PDF et la place de chacun de ses signes, pour trouver celui qu'on touche.
-public struct PDFTextPlaces {
+/// Le texte d'une page PDF et la place de chacun de ses signes (relevée au premier toucher), pour trouver celui qu'on touche.
+public final class PDFTextPlaces {
+    /// Tel que PDFKit le rend : à passer par `TwinKanji.plain` avant de le lire.
     public let text: NSString
-    private let signs: [(location: Int, rect: CGRect)]
-
-    public init(_ page: PDFPage) {
-        let text = TwinKanji.plain(page.string ?? "") as NSString
+    private let page: PDFPage
+    private lazy var signs: [(location: Int, rect: CGRect)] = {
         var signs: [(Int, CGRect)] = [], i = 0
         while i < text.length {
             let range = text.rangeOfComposedCharacterSequence(at: i)
@@ -25,8 +24,12 @@ public struct PDFTextPlaces {
             let rect = page.textBounds(range)
             if !rect.isEmpty { signs.append((range.location, rect)) }
         }
-        self.text = text
-        self.signs = signs
+        return signs
+    }()
+
+    public init(_ page: PDFPage) {
+        self.page = page
+        text = (page.string ?? "") as NSString
     }
 
     /// Assez de signes pour se passer de l'OCR.

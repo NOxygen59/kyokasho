@@ -56,6 +56,18 @@ final class CardReadingTests: XCTestCase {
     }
 
     /// Recette de la 149 : l'analyseur découpe court (« アメリカ | 人 », « 一 | 杯 ») et donne la lecture du morceau seul. Les voisins la corrigent.
+    /// Texte d'un PDF sur iPad : mêmes lectures, à leur place dans le texte donné.
+    func testSplitKanaReadTheSame() throws {
+        for text in ["が来れば場所", "いつでも来られる", "ご飯が来ない"] {
+            let split = text.decomposedStringWithCanonicalMapping, whole = ReaderCore.Furigana.rubies(for: text), found = ReaderCore.Furigana.rubies(for: split)
+            XCTAssertNotEqual(split.utf16.count, text.utf16.count)
+            XCTAssertFalse(whole.isEmpty)
+            XCTAssertEqual(found.map(\.reading), whole.map(\.reading), text)
+            XCTAssertEqual(found.map(\.range), whole.map(\.range), text)
+            XCTAssertEqual(found.map { (split as NSString).substring(with: $0.utf16) }, whole.map { (text as NSString).substring(with: $0.utf16) }, text)
+        }
+    }
+
     func testReadingsFollowTheirNeighbours() throws {
         try XCTSkipIf(ReaderCore.Furigana.analyzer == nil, "les découpes d'UniDic")
         func readings(_ text: String) -> String { ReaderCore.Furigana.rubies(for: text).map(\.reading).joined(separator: " ") }
@@ -71,7 +83,7 @@ final class CardReadingTests: XCTestCase {
             ("もう一つ買う。", "ひと か"), ("猫は一晩中寝た。", "ねこ ひと ばん じゅう ね"), ("姉は社会人だ。", "あね しゃかい じん"), ("6月は暑い。", "がつ あつ"), ("月が丸い。", "つき まる"),
             ("5分で着く。", "ふん つ"), ("4分待つ。", "ぷん ま"), ("四分待つ。", "よん ぷん ま"), ("鉛筆を4本買う。", "えんぴつ ほん か"),
             ("三分の一", "さん ぶん いち"), ("六分の一", "ろく ぶん いち"), ("八分の一", "はち ぶん いち"), ("何時まで寝る？", "なん じ ね"), ("何時ごろ寝る？", "なん じ ね"), ("姉は1日に2回来る。", "あね にち かい く"), ("姉は今学校にいる。", "あね いま がっこう"),
-            ("7時頃に寝る。", "じ ごろ ね"), ("子どもの頃", "こ ころ"), ("どうぞお入りください。", "はい")
+            ("7時頃に寝る。", "じ ごろ ね"), ("子どもの頃", "こ ころ"), ("どうぞお入りください。", "はい"), ("友だちを来させる。", "とも こ"), ("来させた", "こ"), ("来れば", "く"), ("来ました", "き")
         ] { XCTAssertEqual(readings(text), expected, text) }
         // « 2人 » : la lecture couvre aussi le chiffre.
         XCTAssertEqual(ReaderCore.Furigana.rubies(for: "妹と2人で").map { "\($0.range) \($0.utf16) \($0.reading)" }, ["0..<1 {0, 1} いもうと", "2..<4 {2, 2} ふたり"])
