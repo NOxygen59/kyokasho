@@ -284,6 +284,7 @@ final class StudyFolder148Tests: XCTestCase {
         let id = try XCTUnwrap(choices.corrected.keys.first), one = try XCTUnwrap(choices.corrected[id])
         whole.sentences[0].ja = one.original
         choices.corrected[whole.sentences[0].id] = .init(original: one.original, ja: "空です。", reading: "そらです")
+        choices.corrected[id] = .init(original: one.original, ja: one.ja, reading: one.reading + "ね")
         try folder.save(whole, choices, isEdit: true)
         XCTAssertEqual(try aside, [])
         var short = whole

@@ -147,17 +147,15 @@ public struct ReleaseNotes: Equatable, Sendable, Identifiable {
 
     /// La version en cours de préparation : seulement ce qu'elle change (décision de NOxygen59 du 04/11/2026). C'est
     /// elle que montre la fenêtre « Nouveautés » ; les versions précédentes vont dans `ReleaseHistory`.
-    public static let current = ReleaseNotes("1.9.1", "2026-12-30", published: false, String(localized: "Intonations, écriture à la main et points faibles", bundle: .main), added: [
-            String(localized: "Intonations : un trait fin sur les furigana montre si la voix monte ou descend, dans Étudier, le Dictionnaire, Mes mots et au dos des cartes. Un accent inconnu ne s'affiche pas.", bundle: .main),
-            String(localized: "Écrire à la main : dans Étudier, le crayon ouvre une case à côté du mot, ou une fenêtre à déplacer. Rien n'est noté ni gardé.", bundle: .main),
-            String(localized: "Leçons faites : leur nombre et une barre en haut de la liste. Une leçon est faite avec « Je connais déjà » ou 80 % dans « S'entraîner ».", bundle: .main),
-            String(localized: "Points faibles : la page de l'examen classe les cinq parties, de la plus faible à la plus forte, avec les leçons à revoir et tes questions ratées à refaire.", bundle: .main),
-            String(localized: "Leçons : les kanjis des titres, des constructions et des explications ont leurs furigana.", bundle: .main),
-            String(localized: "Série de jours : Étudier, les examens et les cartes révisées comptent aussi.", bundle: .main),
-            String(localized: "Moniteur : le détail montre la mémoire restante, la chaleur, les blocages, et le temps pour ouvrir un livre ou chercher un mot.", bundle: .main),
+    public static let current = ReleaseNotes("1.9.2", "2026-12-31", published: false, String(localized: "Nouvelles cartes, lecteur plus sûr", bundle: .main), added: [
+            String(localized: "Cartes : une seule grande carte, un seul sens au dos, le reste derrière « Plus ». La question suit ta mémoire : reconnaître le mot, puis le lire dans sa phrase, puis l'écrire à la main.", bundle: .main),
+            String(localized: "Écrire à la main : la case est à gauche, pour les mots comme pour les kanjis. En fenêtre, il y en a deux.", bundle: .main),
         ], fixed: [
-            String(localized: "Étudier : tes livres ne sont relus que s'ils sont nouveaux ou changés, et la recherche ne bloque plus à chaque lettre.", bundle: .main),
-            String(localized: "Ma base : retirer un livre ou une page de l'app n'efface plus ses leçons.", bundle: .main),
+            String(localized: "Furigana : la lecture suit les mots voisins (お母さん, 外国人, 一杯, 来れば).", bundle: .main),
+            String(localized: "Lecteur : toucher un mot d'un PDF ouvre le bon mot, et le surlignage ne déborde plus.", bundle: .main),
+            String(localized: "Page papier : plus d'ancienne page qui reste collée en tournant vite, et les surlignages gardent leur couleur sur un fond sombre.", bundle: .main),
+            String(localized: "Recherche dans un livre : abandonnée, elle s'arrête tout de suite. Ses résultats restent quand tu changes le sens de lecture.", bundle: .main),
+            String(localized: "Étudier : une phrase corrigée à la main n'est plus perdue si un fichier est abîmé, et un examen rendu n'est plus proposé une deuxième fois.", bundle: .main),
         ])
 
     /// Notes de `version` (« 1.3.2 », sans le numéro de build) : la version elle-même, jamais une build de test.

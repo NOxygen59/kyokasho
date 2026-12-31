@@ -9,6 +9,19 @@ import Foundation
 /// développeur.
 enum ReleaseHistory {
     static let past: [ReleaseNotes] = [
+        // Candidate 1.9.1 (149), non publiée.
+        ReleaseNotes("1.9.1", "2026-12-30", published: false, String(localized: "Intonations, écriture à la main et points faibles", bundle: .main), added: [
+                String(localized: "Intonations : un trait fin sur les furigana montre si la voix monte ou descend, dans Étudier, le Dictionnaire, Mes mots et au dos des cartes. Un accent inconnu ne s'affiche pas.", bundle: .main),
+                String(localized: "Écrire à la main : dans Étudier, le crayon ouvre une case à côté du mot, ou une fenêtre à déplacer. Rien n'est noté ni gardé.", bundle: .main),
+                String(localized: "Leçons faites : leur nombre et une barre en haut de la liste. Une leçon est faite avec « Je connais déjà » ou 80 % dans « S'entraîner ».", bundle: .main),
+                String(localized: "Points faibles : la page de l'examen classe les cinq parties, de la plus faible à la plus forte, avec les leçons à revoir et tes questions ratées à refaire.", bundle: .main),
+                String(localized: "Leçons : les kanjis des titres, des constructions et des explications ont leurs furigana.", bundle: .main),
+                String(localized: "Série de jours : Étudier, les examens et les cartes révisées comptent aussi.", bundle: .main),
+                String(localized: "Moniteur : le détail montre la mémoire restante, la chaleur, les blocages, et le temps pour ouvrir un livre ou chercher un mot.", bundle: .main),
+            ], fixed: [
+                String(localized: "Étudier : tes livres ne sont relus que s'ils sont nouveaux ou changés, et la recherche ne bloque plus à chaque lettre.", bundle: .main),
+                String(localized: "Ma base : retirer un livre ou une page de l'app n'efface plus ses leçons.", bundle: .main),
+            ]),
         // Candidates 1.9.0 (146 à 148), non publiées ; la 147 se fermait à l'ouverture sous iOS 16.
         ReleaseNotes("1.9.0", "2026-12-29", published: false, String(localized: "Étudier, passer un examen, garder sa base", bundle: .main), added: [
                 String(localized: "Étudier : tes manuels de grammaire et de mots deviennent un cours, de N5 à N1. Chaque leçon montre le sens, la construction, les phrases de ton livre, ses mots et ses kanjis, puis quelques questions.", bundle: .main),

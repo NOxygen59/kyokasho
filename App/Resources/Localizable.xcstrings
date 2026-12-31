@@ -133,6 +133,182 @@
         }
       }
     },
+    "Nouvelles cartes, lecteur plus sûr": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New cards, more reliable reader"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nouvelles cartes, lecteur plus sûr"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全新卡片，更可靠的阅读器"
+          }
+        }
+      }
+    },
+    "Cartes : une seule grande carte, un seul sens au dos, le reste derrière « Plus ». La question suit ta mémoire : reconnaître le mot, puis le lire dans sa phrase, puis l'écrire à la main.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cards: one large card, one meaning on the back, the rest behind “More”. The question follows your memory: recognize the word, then read it in its sentence, then write it by hand."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cartes : une seule grande carte, un seul sens au dos, le reste derrière « Plus ». La question suit ta mémoire : reconnaître le mot, puis le lire dans sa phrase, puis l'écrire à la main."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "卡片：一张大卡片，背面只有一个释义，其余在“更多”里。提问随你的记忆而变：先认出单词，再在句子中读出来，最后手写。"
+          }
+        }
+      }
+    },
+    "Écrire à la main : la case est à gauche, pour les mots comme pour les kanjis. En fenêtre, il y en a deux.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Handwriting: the box is on the left, for words as well as kanji. In a window, there are two."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Écrire à la main : la case est à gauche, pour les mots comme pour les kanjis. En fenêtre, il y en a deux."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手写：格子在左侧，单词和汉字都可以写。在窗口中有两个格子。"
+          }
+        }
+      }
+    },
+    "Furigana : la lecture suit les mots voisins (お母さん, 外国人, 一杯, 来れば).": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Furigana: the reading follows the neighboring words (お母さん, 外国人, 一杯, 来れば)."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Furigana : la lecture suit les mots voisins (お母さん, 外国人, 一杯, 来れば)."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "振假名：读音会参考前后的词（お母さん、外国人、一杯、来れば）。"
+          }
+        }
+      }
+    },
+    "Lecteur : toucher un mot d'un PDF ouvre le bon mot, et le surlignage ne déborde plus.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reader: tapping a word in a PDF opens the right word, and highlights no longer spill over."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lecteur : toucher un mot d'un PDF ouvre le bon mot, et le surlignage ne déborde plus."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "阅读器：点按 PDF 中的单词会打开正确的单词，高亮不再越界。"
+          }
+        }
+      }
+    },
+    "Page papier : plus d'ancienne page qui reste collée en tournant vite, et les surlignages gardent leur couleur sur un fond sombre.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paper page: no more old page left behind when you turn quickly, and highlights keep their color on a dark background."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Page papier : plus d'ancienne page qui reste collée en tournant vite, et les surlignages gardent leur couleur sur un fond sombre."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "纸质翻页：快速翻页时不再残留旧页面，深色背景下高亮保持原色。"
+          }
+        }
+      }
+    },
+    "Recherche dans un livre : abandonnée, elle s'arrête tout de suite. Ses résultats restent quand tu changes le sens de lecture.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search in a book: when you leave it, it stops right away. Its results stay when you change the reading direction."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recherche dans un livre : abandonnée, elle s'arrête tout de suite. Ses résultats restent quand tu changes le sens de lecture."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "书内搜索：放弃后立即停止。更改阅读方向时，结果会保留。"
+          }
+        }
+      }
+    },
+    "Étudier : une phrase corrigée à la main n'est plus perdue si un fichier est abîmé, et un examen rendu n'est plus proposé une deuxième fois.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Study: a sentence you corrected by hand is no longer lost if a file is damaged, and a submitted exam is no longer offered a second time."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Étudier : une phrase corrigée à la main n'est plus perdue si un fichier est abîmé, et un examen rendu n'est plus proposé une deuxième fois."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "学习：即使文件损坏，你手动更正的句子也不会丢失；已提交的考试不会再次出现。"
+          }
+        }
+      }
+    },
     "Série de jours : Étudier, les examens et les cartes révisées comptent aussi.": {
       "localizations": {
         "fr": {
