@@ -64,6 +64,7 @@ final class ChatSpeech: NSObject, ObservableObject, AVSpeechSynthesizerDelegate 
     fileprivate func disappeared(_ screen: UUID, prefix: String) {
         screens[screen] = nil
         // Un panneau changé de côté ou détaché part d'un endroit et revient à l'autre : le temps de voir s'il revient.
+        // shortcut: un chat fermé puis rouvert dans ce délai garde sa voix, son bouton « arrêter » affiché. À séparer si c'est gênant.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [self] in
             if !screens.values.contains(prefix), let key = current?.key ?? appKey, key.hasPrefix(prefix) { silence() }
         }
