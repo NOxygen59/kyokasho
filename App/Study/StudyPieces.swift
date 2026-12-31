@@ -124,7 +124,7 @@ struct StudyRubyText: View {
 }
 
 /// Des mots à la suite, sur une même ligne d'écriture ; une ligne sans lecture garde sa hauteur normale.
-private struct RubyLines: Layout {
+struct RubyLines: Layout {
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize { lines(proposal.width ?? .infinity, subviews).size }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {

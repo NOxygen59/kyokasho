@@ -5,7 +5,7 @@ import DiagnosticKit
 import ReviewKit
 import SwiftUI
 
-/// Séance de révision plein écran. Paysage : carte au centre, réponses à droite.
+/// Séance de révision plein écran : la carte au centre, les réponses dessous.
 /// Clavier : Espace = montrer / Bien, 1–4 = réponses, ⌘Z = annuler, Échap = fermer.
 struct ReviewScreen: View {
     @EnvironmentObject private var model: AppModel
@@ -20,9 +20,13 @@ struct ReviewScreen: View {
     @State private var shownAt = Date()
     @State private var undoStack: [Undo] = []
     @State private var reviewed = 0
+    /// Cartes de la séance, celle à l'écran comprise.
+    @State private var remaining = 0
     @State private var again = 0
     @State private var error: String?
     @State private var showBrowser = false
+    /// « Plus » : la carte entière.
+    @State private var showWhole = false
     /// Les cartes de grammaire seulement.
     var grammarOnly = false
     /// Séance ouverte depuis « Étudier » : elle y ramène.
@@ -30,17 +34,17 @@ struct ReviewScreen: View {
 
     var body: some View {
         GeometryReader { geo in
-            let landscape = geo.size.width > geo.size.height
+            let width = CardFace.width(in: geo.size.width - Atelier.gap * 2)
             VStack(spacing: Atelier.gap) {
                 header
-                if landscape {
-                    HStack(spacing: Atelier.gap) {
-                        cardArea
-                        answerColumn.frame(width: 250)
+                cardArea
+                if let card = current {
+                    VStack(spacing: 6) {
+                        // Leur place est gardée devant : la carte ne bouge pas en se retournant.
+                        links(card).opacity(showAnswer ? 1 : 0).disabled(!showAnswer).accessibilityHidden(!showAnswer)
+                        answers(card, width: width).frame(height: 64)
                     }
-                } else {
-                    cardArea
-                    answerColumn.frame(height: current == nil ? 0 : 150)
+                    .frame(width: width).padding(.bottom, Atelier.gap)
                 }
             }
             .padding(Atelier.gap)
@@ -62,6 +66,7 @@ struct ReviewScreen: View {
         .appSheet(isPresented: $showBrowser, onDismiss: { dropGoneAnswers(); advance(excluding: nil) }) {
             CardBrowserView().environmentObject(review).preferredColorScheme(Theme.current.colorScheme)
         }
+        .appSheet(isPresented: $showWhole) { wholeCard.preferredColorScheme(Theme.current.colorScheme) }
         .appAlert("Erreur", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(error ?? "") }
@@ -83,7 +88,10 @@ struct ReviewScreen: View {
                 .keyboardShortcut(.escape, modifiers: [])
             if full { AtelierLabel(String(localized: "Révisions"), tint: Atelier.Tint.japanese) }
             Spacer()
-            countsView(labels: full)
+            if remaining > 0 {
+                Text(!full ? "\(remaining)" : remaining == 1 ? String(localized: "encore 1 carte") : String(localized: "encore \(remaining) cartes"))
+                    .font(Atelier.font(15)).foregroundStyle(Atelier.textSecondary).lineLimit(1)
+            }
             CapsuleButton(icon: "arrow.uturn.backward", label: String(localized: "Annuler")) { undo() }
                 .keyboardShortcut("z", modifiers: .command)
                 .disabled(undoStack.isEmpty)
@@ -92,57 +100,60 @@ struct ReviewScreen: View {
         }
     }
 
-    private func countsView(labels: Bool) -> some View {
-        let counts = grammarOnly ? (try? review.store.counts(grammarOnly: true, settings: review.settings)) ?? review.counts : review.counts
-        return HStack(spacing: 14) {
-            count(counts.new, String(localized: "nouvelles"), Atelier.Tint.cloud, labels)
-            count(counts.learning, String(localized: "en cours"), Atelier.Tint.japanese, labels)
-            count(counts.review, String(localized: "à revoir"), Atelier.Tint.read, labels)
-        }
-        .padding(.horizontal, 14).padding(.vertical, 8)
-        .atelierPanel(radius: 20)
-    }
-
-    private func count(_ n: Int, _ label: String, _ tint: Color, _ labels: Bool) -> some View {
-        HStack(spacing: 5) {
-            Text("\(n)").font(Atelier.mono).foregroundStyle(tint)
-            if labels { Text(label).font(Atelier.font(12)).foregroundStyle(Atelier.textTertiary) }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: "\(n) \(label)"))
-    }
-
     // MARK: Carte
 
     @ViewBuilder
     private var cardArea: some View {
-        Group {
-            if let card = current, let template = template(for: card) {
-                let sides = GrammarCard.isGrammar(card) ? template.render(GrammarCard.shown(card)) : template.render(card.fields, voiced: showAnswer ? model.dictionary.voicedWord(card.fields) : nil)
-                let html = CardHTML.page(css: template.css, body: showAnswer ? sides.back : sides.front)
-                let frontSounds = CardHTML.sounds(in: sides.front)
-                VStack(spacing: 0) {
-                    CardWebView(html: html, mediaRoot: review.store.mediaRoot,
+        if let card = current, let template = template(for: card) {
+            Group {
+                if template.isOriginal {
+                    CardFace(card: card, writes: review.settings.asksWriting, remaining: remaining, showAnswer: showAnswer, reveal: reveal)
+                } else {
+                    // Modèle modifié par son propriétaire : la carte telle qu'il l'a dessinée.
+                    let sides = sides(of: card, template), frontSounds = CardHTML.sounds(in: sides.front)
+                    CardWebView(html: CardHTML.page(css: template.css, body: showAnswer ? sides.back : sides.front), mediaRoot: review.store.mediaRoot,
                                 autoplay: showAnswer ? CardHTML.sounds(in: sides.back).filter { !frontSounds.contains($0) } : frontSounds,
                                 onTap: { if !showAnswer { reveal() } })
-                        .id(card.id)
-                    #if os(iOS) && !targetEnvironment(macCatalyst)
-                    if showAnswer, !GrammarCard.isGrammar(card) || GrammarCard.shown(card)["Source"] != "",
-                       let source = CardTrip.source(of: card, in: model) {
-                        Button { visit(card, source.document.id, source.page) } label: {
-                            Label("Voir dans le livre · p. \(source.document.pageLabel(source.page))", systemImage: "book")
-                                .font(Atelier.font(14, weight: .semibold)).frame(minHeight: 44)
-                        }
-                        .foregroundStyle(Atelier.Tint.japanese)
-                    }
-                    #endif
+                        .atelierPanel()
                 }
-            } else {
-                finished
             }
+            // Une révision, une carte neuve : ni son dos ni son écriture ne passent à la suivante.
+            .id("\(card.id ?? 0)-\(card.reps)")
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            finished.frame(maxWidth: .infinity, maxHeight: .infinity).atelierPanel()
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .atelierPanel()
+    }
+
+    private func sides(of card: StudyCard, _ template: NoteTemplate) -> (front: String, back: String) {
+        GrammarCard.isGrammar(card) ? template.render(GrammarCard.shown(card)) : template.render(card.fields, voiced: showAnswer ? model.dictionary.voicedWord(card.fields) : nil)
+    }
+
+    private var wholeCard: some View {
+        NavigationStack {
+            Group {
+                if let card = current, let template = template(for: card) {
+                    CardWebView(html: CardHTML.page(css: template.css + (template.isOriginal ? CardHTML.themed : ""), body: sides(of: card, template).back), mediaRoot: review.store.mediaRoot)
+                }
+            }
+            .navigationTitle("Toute la carte").navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fermer") { showWhole = false } } }
+        }
+    }
+
+    private func links(_ card: StudyCard) -> some View {
+        HStack {
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            if !GrammarCard.isGrammar(card) || GrammarCard.shown(card)["Source"] != "", let source = CardTrip.source(of: card, in: model) {
+                Button { visit(card, source.document.id, source.page) } label: {
+                    Label("Voir dans le livre · p. \(source.document.pageLabel(source.page))", systemImage: "book").frame(minHeight: 44).contentShape(Rectangle())
+                }
+            }
+            #endif
+            Spacer(minLength: 12)
+            if template(for: card)?.isOriginal == true { Button { showWhole = true } label: { Text("Plus").frame(minWidth: 44, minHeight: 44, alignment: .trailing).contentShape(Rectangle()) } }
+        }
+        .buttonStyle(.plain).font(Atelier.font(15, weight: .semibold)).foregroundStyle(Atelier.Tint.japanese)
     }
 
     private var finished: some View {
@@ -177,43 +188,40 @@ struct ReviewScreen: View {
     // MARK: Réponses
 
     @ViewBuilder
-    private var answerColumn: some View {
-        if let card = current {
-            if showAnswer {
-                let preview = ReviewScheduler(settings: review.settings).preview(card)
-                let now = Date()
-                VStack(spacing: 10) {
-                    ForEach(Grade.allCases) { grade in
-                        Button { answer(grade) } label: {
-                            VStack(spacing: 3) {
-                                Text(grade.label).font(Atelier.font(17, weight: .semibold))
-                                Text(preview[grade].map { ReviewScheduler.intervalLabel(from: now, to: $0) } ?? "—")
-                                    .font(Atelier.mono).opacity(0.75)
-                            }
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            .foregroundStyle(Atelier.onAccentInk.opacity(0.85))
-                            .background(tint(grade), in: RoundedRectangle(cornerRadius: Atelier.radius, style: .continuous))
+    private func answers(_ card: StudyCard, width: CGFloat) -> some View {
+        let shape = RoundedRectangle(cornerRadius: Atelier.radius, style: .continuous)
+        if showAnswer {
+            let preview = ReviewScheduler(settings: review.settings).preview(card), now = Date(), share = max(0, width - 30) / 4.7
+            HStack(spacing: 10) {
+                ForEach(Grade.allCases) { grade in
+                    // « Bien » : la réponse la plus fréquente, la seule pleine.
+                    let isMain = grade == .good
+                    Button { answer(grade) } label: {
+                        VStack(spacing: 2) {
+                            Text(grade.label).font(Atelier.font(17, weight: .semibold))
+                            Text(preview[grade].map { ReviewScheduler.intervalLabel(from: now, to: $0) } ?? "—").font(Atelier.font(13)).opacity(0.75)
                         }
-                        .buttonStyle(PressScale())
-                        .keyboardShortcut(KeyEquivalent(Character(String(grade.rawValue))), modifiers: [])
+                        .lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 6)
+                        .frame(width: share * (isMain ? 1.7 : 1)).frame(maxHeight: .infinity)
+                        .foregroundStyle(isMain ? Atelier.onAccentInk.opacity(0.85) : Atelier.textPrimary)
+                        .background(isMain ? tint(grade) : Atelier.surface, in: shape)
+                        .overlay(shape.strokeBorder(tint(grade), lineWidth: Atelier.border(isMain ? 0 : 1.5)))
+                        .contentShape(shape)
                     }
-                    // Espace = Bien.
-                    Button("") { answer(.good) }.keyboardShortcut(.space, modifiers: []).opacity(0).frame(height: 0)
+                    .buttonStyle(PressScale())
+                    .keyboardShortcut(KeyEquivalent(Character(String(grade.rawValue))), modifiers: [])
                 }
-            } else {
-                Button { reveal() } label: {
-                    VStack(spacing: 6) {
-                        Image(systemName: "eye").font(Atelier.font(22, weight: .semibold))
-                        Text("Montrer la réponse").font(Atelier.font(17, weight: .semibold))
-                        Text("ou touche la carte · Espace").font(Atelier.font(12)).opacity(0.6)
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .foregroundStyle(Atelier.textPrimary)
-                    .atelierPanel()
-                }
-                .buttonStyle(PressScale())
-                .keyboardShortcut(.space, modifiers: [])
             }
+            // Espace = Bien.
+            .background { Button("") { answer(.good) }.keyboardShortcut(.space, modifiers: []).opacity(0).accessibilityHidden(true) }
+        } else {
+            Button { reveal() } label: {
+                Text("Montrer la réponse").font(Atelier.font(17, weight: .semibold)).foregroundStyle(Atelier.textPrimary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Atelier.surface, in: shape).overlay(shape.strokeBorder(Atelier.hairline, lineWidth: Atelier.border(1.5))).contentShape(shape)
+            }
+            .buttonStyle(PressScale())
+            .keyboardShortcut(.space, modifiers: [])
         }
     }
 
@@ -247,7 +255,7 @@ struct ReviewScreen: View {
                 journey.refuse("revision_reprise_carte")
                 return false
             }
-            review.refresh()
+            refreshCounts()
             current = card
             later = nil
             // Texte modifié depuis : la question d'abord.
@@ -284,13 +292,17 @@ struct ReviewScreen: View {
         review.templates.first { $0.id == card.templateId } ?? review.defaultTemplate
     }
 
-    private func reveal() {
-        withAnimation(.easeOut(duration: 0.15)) { showAnswer = true }
+    private func reveal() { showAnswer = true }
+
+    private func refreshCounts() {
+        review.refresh()
+        let counts = grammarOnly ? (try? review.store.counts(grammarOnly: true, settings: review.settings)) ?? review.counts : review.counts
+        remaining = counts.new + counts.learning + counts.review
     }
 
     // FDR-6.4 : accès base sur le fil principal → tâche de fond (aussi `answer`). Voir § 6 étape 6.
     private func advance(excluding: Int64?) {
-        review.refresh()
+        refreshCounts()
         do {
             switch try review.store.next(grammarOnly: grammarOnly, settings: review.settings, now: Date(), excluding: excluding) {
             case .card(let card):
@@ -313,7 +325,8 @@ struct ReviewScreen: View {
     }
 
     private func answer(_ grade: Grade) {
-        guard let card = current, showAnswer else { return }
+        // Le clavier reste actif derrière une fenêtre ouverte.
+        guard let card = current, showAnswer, !showWhole, !showBrowser else { return }
         let now = Date()
         // Durée plafonnée à 60 s (une pause ne fausse pas les stats), comme Anki.
         let duration = min(60, now.timeIntervalSince(shownAt))
@@ -353,7 +366,7 @@ struct ReviewScreen: View {
             undoStack.removeLast()
             reviewed = max(0, reviewed - 1)
             if last.grade == .again { again = max(0, again - 1) }
-            review.refresh()
+            refreshCounts()
             later = nil
             showAnswer = false
             shownAt = Date()

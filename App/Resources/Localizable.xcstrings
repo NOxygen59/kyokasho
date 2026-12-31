@@ -46762,28 +46762,6 @@
         }
       }
     },
-    "Le modèle décide de ce qui est au recto et au verso. L'audio vient des sources réglées dans Dictionnaires.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The note type decides what goes on the front and back. Audio comes from the sources set in Dictionaries."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Le modèle décide de ce qui est au recto et au verso. L'audio vient des sources réglées dans Dictionnaires."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "笔记类型决定正反面内容。音频来自词典中设置的来源。"
-          }
-        }
-      }
-    },
     "Le même que pour traduire : rien de plus à télécharger.": {
       "localizations": {
         "en": {
@@ -69092,28 +69070,6 @@
         }
       }
     },
-    "nouvelles": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "new"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "nouvelles"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "新卡片"
-          }
-        }
-      }
-    },
     "orange": {
       "localizations": {
         "en": {
@@ -69136,24 +69092,288 @@
         }
       }
     },
-    "ou touche la carte · Espace": {
+    "encore 1 carte": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "or touch the card · Space"
+            "value": "1 card left"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "ou touche la carte · Espace"
+            "value": "encore 1 carte"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "或点按卡片 · 空格键"
+            "value": "还剩 1 张"
+          }
+        }
+      }
+    },
+    "encore %lld cartes": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld cards left"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "encore %lld cartes"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还剩 %lld 张"
+          }
+        }
+      }
+    },
+    "Toute la carte": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Whole card"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toute la carte"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完整卡片"
+          }
+        }
+      }
+    },
+    "Écrire les mots bien retenus": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Write well-remembered words"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Écrire les mots bien retenus"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手写已记牢的单词"
+          }
+        }
+      }
+    },
+    "La question d'une carte change quand tu la retiens mieux : le sens, puis la lecture après une semaine, puis l'écriture après un mois. Une carte oubliée revient au sens.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A card's question changes as you remember it better: meaning, then reading after a week, then writing after a month. A forgotten card goes back to meaning."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La question d'une carte change quand tu la retiens mieux : le sens, puis la lecture après une semaine, puis l'écriture après un mois. Une carte oubliée revient au sens."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "记得越牢，卡片的问题就越难：先问意思，一周后问读音，一个月后要求手写。忘记的卡片会回到意思。"
+          }
+        }
+      }
+    },
+    "Le modèle sert à « Plus » et à Anki. Si tu le modifies, tes cartes s'affichent telles que tu les as dessinées. L'audio vient des sources réglées dans Dictionnaires.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The template is used for “More” and for Anki. If you edit it, your cards appear exactly as you designed them. Audio comes from the sources set in Dictionaries."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le modèle sert à « Plus » et à Anki. Si tu le modifies, tes cartes s'affichent telles que tu les as dessinées. L'audio vient des sources réglées dans Dictionnaires."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "模板用于“更多”和 Anki。如果你修改了模板，卡片会按你的设计显示。音频来自“词典”中设置的来源。"
+          }
+        }
+      }
+    },
+    "Que veut dire la partie en couleur ?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What does the coloured part mean?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Que veut dire la partie en couleur ?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "彩色部分是什么意思？"
+          }
+        }
+      }
+    },
+    "Que veut dire ce mot ?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What does this word mean?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Que veut dire ce mot ?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个词是什么意思？"
+          }
+        }
+      }
+    },
+    "Comment se lit ce mot ?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How is this word read?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comment se lit ce mot ?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个词怎么读？"
+          }
+        }
+      }
+    },
+    "Comment se lit la partie en couleur ?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How is the coloured part read?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comment se lit la partie en couleur ?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "彩色部分怎么读？"
+          }
+        }
+      }
+    },
+    "Écris-le à la main.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Write it by hand."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Écris-le à la main."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请手写出来。"
+          }
+        }
+      }
+    },
+    "Ton écriture": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your writing"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ton écriture"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的字"
+          }
+        }
+      }
+    },
+    "Le modèle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The model"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le modèle"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "范字"
           }
         }
       }
@@ -70804,28 +71024,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "到"
-          }
-        }
-      }
-    },
-    "à revoir": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "to relearn"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "à revoir"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "待重学"
           }
         }
       }

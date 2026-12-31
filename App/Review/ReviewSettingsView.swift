@@ -28,10 +28,14 @@ struct ReviewSettingsView: View {
                 Picker("La journée commence à", selection: $review.settings.dayStartHour) {
                     ForEach(0..<13) { h in Text("\(h) h").tag(h) }
                 }
+                Toggle("Écrire les mots bien retenus", isOn: $review.settings.asksWriting)
             } header: {
                 Text("Rythme")
             } footer: {
-                Text("Rétention : chance de te souvenir d'une carte le jour où elle revient. Plus haut = plus de révisions. 90 % est un bon choix.")
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Rétention : chance de te souvenir d'une carte le jour où elle revient. Plus haut = plus de révisions. 90 % est un bon choix.")
+                    Text("La question d'une carte change quand tu la retiens mieux : le sens, puis la lecture après une semaine, puis l'écriture après un mois. Une carte oubliée revient au sens.")
+                }
             }
 
             Section("Paquets") {
@@ -51,7 +55,7 @@ struct ReviewSettingsView: View {
             } header: {
                 Text("Cartes créées")
             } footer: {
-                Text("Le modèle décide de ce qui est au recto et au verso. L'audio vient des sources réglées dans Dictionnaires.")
+                Text("Le modèle sert à « Plus » et à Anki. Si tu le modifies, tes cartes s'affichent telles que tu les as dessinées. L'audio vient des sources réglées dans Dictionnaires.")
             }
 
             Section {

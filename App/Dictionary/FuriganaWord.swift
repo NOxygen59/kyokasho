@@ -82,9 +82,12 @@ extension FuriganaWord {
         let isRead = !(reading.isEmpty ? base : reading).contains(where: Furigana.isKanji)
         let kana = isRead ? reading : Furigana.completeReading(for: base, preferred: nil)
         let segments = JapaneseText.distributeFurigana(base, kana)
-        let letters = segments.reduce(0.62) { $0 + max(CGFloat($1.text.count), CGFloat($1.reading.count) * 0.53) }
-        self.init(expression: base, segments: segments, size: min(size, width / letters), font: "HiraMinProN-W6",
+        self.init(expression: base, segments: segments, size: Self.fitting(size, segments, within: width), font: "HiraMinProN-W6",
                   accent: dictionary.downsteps(base, reading).first, showsParticle: showsParticle)
+    }
+
+    static func fitting(_ size: CGFloat, _ segments: [JapaneseText.FuriganaSegment], within width: CGFloat) -> CGFloat {
+        min(size, width / segments.reduce(0.62) { $0 + max(CGFloat($1.text.count), CGFloat($1.reading.count) * 0.53) })
     }
 }
 

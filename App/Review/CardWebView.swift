@@ -36,6 +36,17 @@ enum CardHTML {
         """
     }
 
+    /// Le modèle fourni, écrit pour un fond sombre fixe, aux couleurs du thème.
+    static var themed: String {
+        func hex(_ color: Color) -> String { UIColor(color).hexString }
+        return """
+        .card{background:\(hex(Atelier.canvas));color:\(hex(Atelier.textPrimary))}
+        .sentence,.notes,.build,.translation,.source,.word rt,.sentence rt{color:inherit} .translation,.source,rt{opacity:.65}
+        .sentence b{color:\(hex(Atelier.Tint.japanese))} .meta span{background:\(hex(Atelier.surfaceHigh));color:inherit}
+        hr#answer{border-top-color:\(hex(Atelier.surfaceHigh))}
+        """
+    }
+
     /// Noms des sons cités (`[sound:x]`), dans l'ordre.
     static func sounds(in html: String) -> [String] {
         var out: [String] = []
@@ -109,7 +120,7 @@ struct CardWebView: UIViewRepresentable {
 
     static func dismantleUIView(_ view: WKWebView, coordinator: Coordinator) {
         view.configuration.userContentController.removeScriptMessageHandler(forName: "card")
-        coordinator.player?.stop()
+        coordinator.sound.stop()
     }
 
     final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
@@ -117,7 +128,7 @@ struct CardWebView: UIViewRepresentable {
         var onTap: () -> Void
         var lastHTML = ""
         var reloads = 0
-        var player: AVAudioPlayer?
+        let sound = CardSound()
 
         init(mediaRoot: URL, onTap: @escaping () -> Void) {
             self.mediaRoot = mediaRoot
@@ -132,12 +143,7 @@ struct CardWebView: UIViewRepresentable {
             webView.loadHTMLString(lastHTML, baseURL: nil)
         }
 
-        func play(_ name: String) {
-            guard !name.contains("/"), let data = try? Data(contentsOf: mediaRoot.appendingPathComponent(name)) else { return }
-            try? AVAudioSession.sharedInstance().setCategory(.playback, options: [.mixWithOthers])
-            player = try? AVAudioPlayer(data: data)
-            player?.play()
-        }
+        func play(_ name: String) { sound.play(name, in: mediaRoot) }
 
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
             guard let body = message.body as? [String: Any], let type = body["type"] as? String else { return }
@@ -182,4 +188,18 @@ final class CardMediaHandler: NSObject, WKURLSchemeHandler {
     }
 
     func webView(_ webView: WKWebView, stop task: WKURLSchemeTask) {}
+}
+
+/// Le son d'une carte.
+final class CardSound {
+    private var player: AVAudioPlayer?
+
+    func play(_ name: String, in root: URL) {
+        guard !name.contains("/"), let data = try? Data(contentsOf: root.appendingPathComponent(name)) else { return }
+        try? AVAudioSession.sharedInstance().setCategory(.playback, options: [.mixWithOthers])
+        player = try? AVAudioPlayer(data: data)
+        player?.play()
+    }
+
+    func stop() { player?.stop() }
 }
