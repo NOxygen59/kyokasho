@@ -78,8 +78,8 @@ public enum WordExamples {
 
     /// Où `word` est dans la phrase, tel quel ou conjugué : 塗った pour 塗る, 高く pour 高い.
     public static func place(of word: String, in sentence: String) -> Range<String.Index>? {
-        // Trop court pour être reconnu dans un mot plus long : ni 部 dans 部屋, ni イス dans サービス.
-        let isNeighbour: ((Character) -> Bool)? = word.count == 1 && word.allSatisfy(JapaneseText.isKanji) ? JapaneseText.isKanji
+        // Trop court pour être reconnu dans un mot plus long : ni 部 dans 部屋, ni 人 dans 人々, ni イス dans サービス.
+        let isNeighbour: ((Character) -> Bool)? = word.count == 1 && word.allSatisfy(JapaneseText.isKanji) ? { JapaneseText.isKanji($0) || $0 == "々" }
             : word.count < 4 && word.allSatisfy(isKatakana) ? isKatakana : nil
         var ahead = sentence[...]
         while let range = ahead.range(of: word) {

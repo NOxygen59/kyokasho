@@ -116,7 +116,7 @@ struct WritingWindow: View {
     var body: some View {
         // Réglage à part de l'ancienne fenêtre d'une case : sa place gardée, à droite, l'emportait. À gauche de la fiche, sans cacher la liste.
         AppWindow(key: "window.writing.two", title: WritingPlace.label, area: area, initial: initial, minimum: Self.minimum, narrowBelow: 0,
-                  start: CGPoint(x: min(StudyView.listWidth + 16, area.width - initial.width - 24), y: area.height - initial.height - 24), onClose: { WritingPad.shared.close(); place = .folded }) {
+                  start: CGPoint(x: max(min(StudyView.listWidth + 16, area.width - initial.width - 24), min(StudyView.listWidth, area.width - initial.width)), y: area.height - initial.height - 24), onClose: { WritingPad.shared.close(); place = .folded }) {
             // À côté de la feuille, pas dessus : un trait dessous serait caché, et écrire là effacerait tout.
             HStack(alignment: .top, spacing: 10) {
                 WritingEraser()

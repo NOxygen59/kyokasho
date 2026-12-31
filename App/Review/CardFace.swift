@@ -33,7 +33,9 @@ struct CardFace: View {
         isGrammar = GrammarCard.isGrammar(card)
         steps = CardStep.steps(of: card, writes: writes)
         step = CardStep.of(card, writes: writes)
-        sentence = CardSentence(fields["Phrase"] ?? "", furigana: isGrammar, word: fields["Mot"] ?? "")
+        let word = fields["Mot"] ?? ""
+        // Une carte du lexique n'a pas de gras quand sa phrase conjugue le mot.
+        sentence = CardSentence(fields["Phrase"] ?? "", furigana: isGrammar) { WordExamples.canBeFound(word) ? WordExamples.place(of: word, in: $0) : nil }
     }
 
     /// La carte et ses boutons ont la même largeur.

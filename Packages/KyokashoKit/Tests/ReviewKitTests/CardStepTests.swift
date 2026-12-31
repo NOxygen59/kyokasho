@@ -59,24 +59,12 @@ final class CardStepTests: XCTestCase {
         XCTAssertEqual(CardSentence("a < b").text, "a < b", "sans fermeture, ce n'est pas une balise")
     }
 
-    /// Un verbe conjugué n'est pas en gras dans la carte : on le retrouve par ses kanjis.
-    func testAConjugatedWordIsFoundByItsKanji() {
-        XCTAssertEqual(CardSentence("やっと書き上げた。", word: "書き上げる").mark, 3..<7)
-        XCTAssertEqual(CardSentence("本を読んだ。", word: "読む").mark, 2..<3)
-        XCTAssertEqual(CardSentence("<b>本</b>を読んだ。", word: "読む").mark, 0..<1, "le gras de la carte d'abord")
-        XCTAssertNil(CardSentence("本を読んだ。", word: "書く").mark)
-        XCTAssertEqual(CardSentence("毎晩、勉強した。", word: "勉強する").mark, 3..<5)
-        XCTAssertNil(CardSentence("ゆっくり話す。", word: "ゆったり").mark)
-    }
-
-    /// Mieux vaut montrer le mot seul que poser la question sur un autre mot.
-    func testAnotherWordIsNeverMarked() {
-        XCTAssertEqual(CardSentence("食堂で食べた。", word: "食べる").mark, 3..<5)
-        XCTAssertNil(CardSentence("食堂で働く。", word: "食べる").mark)
-        XCTAssertNil(CardSentence("人間は弱い。", word: "人").mark)
-        XCTAssertNil(CardSentence("値段が上がった。", word: "上げる").mark)
-        XCTAssertNil(CardSentence("車を出して、外に出た。", word: "出る").mark, "deux candidats : on ne choisit pas")
-        XCTAssertEqual(CardSentence("約束は約束だ。", word: "約束").mark, 0..<2)
+    /// Sans gras, l'app dit où est le mot (`WordExamples.place`) : la phrase nettoyée lui est donnée.
+    func testAWordWithoutBoldIsLocated() {
+        func locate(_ text: String) -> Range<String.Index>? { text.range(of: "書き上げた") }
+        XCTAssertEqual(CardSentence("A &amp; やっと書き上げた。", locate: locate).mark, 7..<12)
+        XCTAssertEqual(CardSentence("<b>本</b>を書き上げた。", locate: locate).mark, 0..<1, "le gras de la carte d'abord")
+        XCTAssertNil(CardSentence("本を読んだ。", locate: locate).mark)
     }
 
     /// À l'étape « lire », rien dans la phrase ne donne la lecture demandée.
@@ -84,7 +72,7 @@ final class CardStepTests: XCTestCase {
         let ruby = CardSentence("<b><ruby>約束<rp>(</rp><rt>やくそく</rt><rp>)</rp></ruby></b>した。")
         XCTAssertEqual(ruby.text, "約束した。")
         XCTAssertTrue(ruby.asksReading)
-        for given in ["<b>約束[やくそく]</b>した。", "<b>約束</b>（やくそく）した。", "父の<b>しごと</b>を手伝う。", "約束した。"] {
+        for given in ["<b>約束[やくそく]</b>した。", "<b>約束</b>（やくそく）した。", "<b>約束</b>&nbsp;（やくそく）した。", "<b>約束</b><br>（ やくそく ）した。", "<b>人々</b>　(ひとびと)が集まる。", "父の<b>しごと</b>を手伝う。", "約束した。"] {
             XCTAssertFalse(CardSentence(given).asksReading, given)
         }
         XCTAssertTrue(CardSentence("<b>約束</b>（大事）した。").asksReading, "une parenthèse ordinaire ne gêne pas")
@@ -138,11 +126,14 @@ final class CardStepTests: XCTestCase {
 
     /// Un français gardé vaut pour sa définition, pas pour un autre sens du même mot.
     func testAKeptMeaningFollowsItsDefinition() {
-        let card = "<ol><li>bridge</li><li>span &amp; deck</li></ol>", kept = [(source: "edge ; end", french: "bord"), (source: "span & deck", french: "tablier"), (source: "bridge", french: "pont")]
+        let card = "<ol><li>bridge</li><li>span &amp; deck</li></ol>", kept = [(source: "edge; end", french: "bord"), (source: "span & deck; floor", french: "tablier"), (source: "bridge", french: "pont")]
         XCTAssertEqual(CardMeaning.kept(kept, for: card), "pont", "dans l'ordre de la carte")
         XCTAssertNil(CardMeaning.kept([kept[0]], for: card))
         XCTAssertEqual(CardMeaning.kept([kept[0]], for: "<ol><li>bord</li><li>edge</li></ol>"), "bord")
         XCTAssertNil(CardMeaning.kept(kept, for: ""))
+        XCTAssertNil(CardMeaning.kept([(source: "to see to; to look after", french: "s'occuper de")], for: "<ol><li>to see</li></ol>"), "le début d'un autre sens")
+        XCTAssertEqual(CardMeaning.kept([(source: "to see; to look at", french: "voir")], for: "<ol><li>to see</li></ol>"), "voir")
+        XCTAssertEqual(CardMeaning.kept([(source: "to see; to look at", french: "voir")], for: "<ol><li>to see; to look at</li></ol>"), "voir")
     }
 
     func testAnEditedTemplateIsLeftAlone() {

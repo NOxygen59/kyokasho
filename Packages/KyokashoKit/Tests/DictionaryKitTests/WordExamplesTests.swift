@@ -68,6 +68,20 @@ final class WordExamplesTests: XCTestCase {
         XCTAssertEqual(found("一体式は輸送上、\n天井の大きさが\n制限される。"), ["一体式は輸送上、天井の大きさが制限される。"])
     }
 
+    /// Une carte pose sa question sur ce mot : mieux vaut ne rien trouver qu'un autre mot.
+    func testACardNeverPointsAtAnotherWord() {
+        func found(_ word: String, _ text: String) -> String? { WordExamples.place(of: word, in: text).map { String(text[$0]) } }
+        XCTAssertEqual(found("食べる", "食堂で食べた。"), "食べた")
+        XCTAssertEqual(found("書き上げる", "やっと書き上げた。"), "書き上げた")
+        XCTAssertEqual(found("出る", "車を出して、外に出た。"), "出た")
+        XCTAssertEqual(found("お茶", "毎朝お茶を飲む。"), "お茶")
+        XCTAssertEqual(found("人々", "人々が集まる。"), "人々")
+        for (word, text) in [("食べる", "食堂で働く。"), ("着る", "駅に着いた。"), ("出る", "手紙を出した。"), ("上げる", "値段が上がった。"),
+                             ("人", "人間は弱い。"), ("人", "人々が集まる。"), ("人々", "あの人は先生です。")] {
+            XCTAssertNil(found(word, text), "\(word) dans \(text)")
+        }
+    }
+
     func testBookSentencesFindInflectedForms() {
         XCTAssertEqual(WordExamples.sentences(in: "壁を塗った後で乾かす。\n塗装は別の工程。\n白く塗られている。", with: "塗る"), ["壁を塗った後で乾かす。", "白く塗られている。"])
         XCTAssertEqual(WordExamples.sentences(in: "天井を高くする。\n高低差がある。", with: "高い"), ["天井を高くする。"])

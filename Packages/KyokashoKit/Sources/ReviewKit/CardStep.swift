@@ -49,8 +49,8 @@ public struct CardSentence: Equatable, Sendable {
     public private(set) var rubies: [Ruby] = []
 
     /// `furigana` : phrase au format Anki (`食[た]べる`), celui des cartes de grammaire. Ailleurs, un crochet reste du texte.
-    /// `word` : le mot de la carte, retrouvé par ses kanjis quand la phrase le conjugue et que rien n'y est en gras.
-    public init(_ html: String, furigana: Bool = false, word: String = "") {
+    /// `locate` : où est le mot de la carte dans la phrase, quand rien n'y est en gras.
+    public init(_ html: String, furigana: Bool = false, locate: (String) -> Range<String.Index>? = { _ in nil }) {
         var out: [Character] = [], from: Int?, to: Int?, isReading = false, rest = Substring(html)
         while let next = rest.first {
             if next == "<", let end = rest.firstIndex(of: ">") {
@@ -87,25 +87,16 @@ public struct CardSentence: Equatable, Sendable {
         }
         text = String(out)
         if let from, let to, from < to { mark = from..<to; return }
-        mark = Self.place(of: Array(word), in: out)
-    }
-
-    /// Seule la fin d'un verbe ou d'un adjectif change (食べる, 食べた). Collé à un autre kanji (食堂), ou à deux endroits possibles, c'est peut-être un
-    /// autre mot : la carte montre alors le mot seul.
-    private static func place(of word: [Character], in text: [Character]) -> Range<Int>? {
-        guard hasKanji(String(word)) else { return nil }
-        let stem = word.dropLast(String(word).hasSuffix("する") ? 2 : hasKanji(String(word.suffix(1))) ? 0 : 1)
-        func isKanji(at index: Int) -> Bool { text.indices.contains(index) && hasKanji(String(text[index])) }
-        let found = text.indices.filter { text[$0...].starts(with: stem) && !isKanji(at: $0 - 1) && !isKanji(at: $0 + stem.count) }
-            .map { $0..<$0 + zip(text[$0...], word).prefix { $0 == $1 }.count }
-        let longest = found.map(\.count).max(), best = found.filter { $0.count == longest }
-        return best.count == 1 || longest == word.count ? best.first : nil
+        mark = locate(text).map { place in
+            let start = text.distance(from: text.startIndex, to: place.lowerBound)
+            return start..<start + text[place].count
+        }
     }
 
     /// La phrase peut servir à demander la lecture : le mot y est, en kanjis, et rien ne donne la réponse. Certains manuels l'écrivent entre parenthèses.
     public var asksReading: Bool {
         guard let mark, hasKanji(String(Array(text)[mark])) else { return false }
-        return text.range(of: "\\p{Han}\\p{Hiragana}*[\\[（(［〔《][\\p{Hiragana}\\p{Katakana}ー・]+[\\]）)］〕》]", options: .regularExpression) == nil
+        return text.range(of: "\\p{Han}\\p{Hiragana}*\\s*[\\[（(［〔《][\\p{Hiragana}\\p{Katakana}ー・\\s]+[\\]）)］〕》]", options: .regularExpression) == nil
     }
 
     /// Les lectures sans celle du mot, là où il est et partout où il revient.
@@ -146,7 +137,9 @@ public enum CardMeaning {
 
     /// Le français gardé pour une des définitions de la carte, dans leur ordre ; `nil` s'il a été gardé pour une autre.
     public static func kept(_ kept: [(source: String, french: String)], for html: String) -> String? {
-        CardTemplate.lines(html).lazy.compactMap { line in kept.first { $0.french == line || $0.source.contains(line) }?.french }.first
+        CardTemplate.lines(html).lazy.compactMap { line in
+            kept.first { $0.french == line || $0.source == line || $0.source.components(separatedBy: "; ").contains(line) }?.french
+        }.first
     }
 
     /// Le premier sens de la carte, coupé s'il est long : le reste est sous « Plus ».
