@@ -83,8 +83,9 @@ extension ReaderController {
             page.addAnnotation(flash)
             added.append((page, flash))
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
             for (page, flash) in added { page.removeAnnotation(flash) }
+            self?.paper.redrawn()  // Une feuille préparée pendant l'éclat l'aurait gardé.
         }
     }
 

@@ -10,7 +10,7 @@ public enum Furigana {
     public struct Ruby: Equatable, Sendable {
         /// Caractères (graphèmes) du texte couverts par la lecture.
         public var range: Range<Int>
-        /// Même zone en UTF-16 (index de `NSString`, ceux de `PDFPage.characterBounds`).
+        /// Même zone en UTF-16 (index de `NSString`, ceux de `PDFPage.string`).
         public var utf16: NSRange
         public var reading: String
     }
@@ -175,6 +175,8 @@ public enum Furigana {
 
         /// 一杯, 三本, 10分 : le nombre et ce qu'il compte se lisent d'un trait.
         private func counted(_ word: String, _ reading: String) -> String {
+            // 六分の一 : une fraction, pas des minutes.
+            if next == "ぶん", after.hasPrefix("分の") { return reading }
             if let short = ["一いち": "いっ", "六ろく": "ろっ", "八はち": "はっ", "十じゅう": "じゅっ"][word + reading], let sound = next.first, !(after.first.map(Furigana.isNumber) ?? true) {
                 let sounds = word == "六" ? "かきくけこはひふへほばびぶべぼぱぴぷぺぽ" : "かきくけこさしすせそたちつてとはひふへほばびぶべぼぱぴぷぺぽ"
                 // 一番, 八倍 : un b qui n'est pas celui d'un compteur en h reste entier.
@@ -183,7 +185,7 @@ public enum Furigana {
             }
             guard let sign = word.first, word.count == 1, let counter = Self.counters[sign], reading != "ぶん" || !follows("の"), let last = number?.last ?? (previous == "何" ? "何" : nil) else { return reading }
             if "1168１６８０0一六八十百".contains(last) { return counter.p }
-            if "3３三何千万".contains(last) { return counter.three }
+            if "3３三何千万".contains(last) || sign == "分" && "4４四".contains(last) { return counter.three }
             return counter.plain
         }
 

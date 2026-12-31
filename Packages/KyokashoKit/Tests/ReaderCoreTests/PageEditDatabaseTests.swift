@@ -274,6 +274,7 @@ final class PrintedPageNumbersTests: XCTestCase {
         XCTAssertEqual(doc.sourceIndex(forPrintedPage: 3), 2)
         XCTAssertEqual(doc.sourceIndex(forPrintedPage: 2), 2, "numéro retiré : la page qui suit")
         XCTAssertEqual(doc.sourceIndex(forPrintedPage: 99), 3)
+        XCTAssertEqual(doc.sourceIndex(forPrintedPage: .max), 3)
         // Pages ajoutées à la fin : elles continuent les numéros, le total aussi (recette de la 149 : « 1/clxxxiii ») ; au milieu, sans numéro.
         doc.pageCount = 6
         PrintedPageNumbers.set(["n": [nil, 1, nil, 2, nil, nil]])

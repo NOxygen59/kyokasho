@@ -3,6 +3,7 @@
 
 import AppKit
 import CoreText
+import PDFKit
 import XCTest
 @testable import OCRKit
 import ReaderCore
@@ -109,7 +110,21 @@ final class EngineTests: XCTestCase {
         XCTAssertLessThan(first.charBoxes[0].x, first.charBoxes[1].x)
     }
 
-    /// PDFKit ne compte pas les fins de ligne dans les positions : la case glissait d'un signe par ligne au-dessus (recette de la 149,
+    /// Toucher un signe du PDF le trouve, toutes les lignes comprises ; loin du texte, rien.
+    func testTouchedPlaceFindsItsSign() throws {
+        let page = try XCTUnwrap(PDFDocument(url: makeTextPDF(lines: ["照明計画", "考える", "本を読む", "犬と猫"]))?.page(at: 0))
+        let places = PDFTextPlaces(page), cat = places.text.range(of: "猫")
+        XCTAssertTrue(places.isEnough)
+        for sign in ["照", "考", "読", "犬", "猫"] {
+            let range = places.text.range(of: sign), rect = page.textBounds(range)
+            XCTAssertEqual(places.location(at: CGPoint(x: rect.midX, y: rect.midY), margin: 0), range.location, sign)
+        }
+        let rect = page.textBounds(cat)
+        XCTAssertEqual(places.location(at: CGPoint(x: rect.maxX + 5, y: rect.midY), margin: 14), cat.location)
+        XCTAssertNil(places.location(at: CGPoint(x: rect.maxX + 40, y: rect.midY), margin: 14))
+    }
+
+    /// `characterBounds(at:)` comptait autrement que le texte : la case glissait d'un signe par ligne au-dessus (recette de la 149,
     /// surlignage troué au bas d'une page).
     func testPDFTextBoxesStayOnTheirLine() async throws {
         let url = try makeTextPDF(lines: ["照明計画", "考える", "本を読む", "犬と猫"])

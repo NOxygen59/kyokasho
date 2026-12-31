@@ -117,13 +117,25 @@ final class StyleTokensGuardTests: XCTestCase {
         }
     }
 
+    /// PDFKit y numérote les signes autrement sur iPad que sur Mac, où tournent ces tests : seul `textBounds` est juste partout.
+    func testPDFSignsAreNeverPlacedByPDFKitIndex() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../..").standardizedFileURL
+        for folder in ["App", "Packages/KyokashoKit/Sources"] {
+            let files = try XCTUnwrap(FileManager.default.enumerator(at: root.appendingPathComponent(folder), includingPropertiesForKeys: nil))
+            for case let file as URL in files where file.pathExtension == "swift" {
+                let source = try String(contentsOf: file, encoding: .utf8)
+                XCTAssertNil(source.range(of: #"\.character(Bounds|Index)\(at:"#, options: .regularExpression), file.lastPathComponent)
+            }
+        }
+    }
+
     /// Revue Codex : un OCR lent ne doit pas rouvrir le mot d'une page quittée. Chaque fenêtre de la recherche passe le contrôle.
     func testStaleLookupNeverPresents() throws {
         let app = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("../../../../App/Reader/ReaderController.swift").standardizedFileURL
         let source = try String(contentsOf: app, encoding: .utf8)
         let start = try XCTUnwrap(source.range(of: "func lookup(at point: CGPoint"))
-        let end = try XCTUnwrap(source.range(of: "nonisolated static func glyphToStringMap"))
+        let end = try XCTUnwrap(source.range(of: "func present(text: String, rects:"))
         let body = source[start.upperBound..<end.lowerBound]
         let presents = body.components(separatedBy: "present(text:").count - 1
         XCTAssertEqual(presents, 2)

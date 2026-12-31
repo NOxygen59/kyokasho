@@ -250,7 +250,7 @@ final class PaperTurn: NSObject {
         guard images[index] == nil, jobs[index] == nil, let reader, let pdf = reader.pdf, let page = pdf.page(at: index),
               reader.presented.indices.contains(index) else { return }
         let size = CGSize(width: bookIsDouble ? paper.width / 2 : paper.width, height: paper.height)
-        let picture = PagePicture(page: page, ink: reader.ink.strokes(source: reader.presented[index].source), size: size,
+        let picture = PagePicture(page: page, annotations: page.annotations.filter(\.shouldDisplay), ink: reader.ink.strokes(source: reader.presented[index].source), size: size,
                               scale: reader.pdfView.traitCollection.displayScale, background: reader.settings.background.uiColor,
                               // Contre la reliure, comme PDFKit, quand la page est plus étroite que sa voisine.
                               alignment: bookIsDouble ? (index == leaves(start(of: index)).first ? 1 : 0) : 0.5)
@@ -502,6 +502,8 @@ extension PaperTurn: UIPageViewControllerDataSource, UIPageViewControllerDelegat
 /// Une page à dessiner, avec son encre, à la taille du papier.
 private struct PagePicture: @unchecked Sendable {
     let page: PDFPage
+    /// Relevées sur le fil principal, où elles changent.
+    let annotations: [PDFAnnotation]
     let ink: PKDrawing?
     let size: CGSize
     let scale: CGFloat
@@ -531,7 +533,7 @@ private struct PagePicture: @unchecked Sendable {
             cg.translateBy(x: place.minX, y: place.maxY)
             cg.scaleBy(x: fit, y: -fit)
             cg.interpolationQuality = .high
-            if let page = page as? TonedPage { page.drawComplete(with: .cropBox, to: cg) } else { page.draw(with: .cropBox, to: cg) }
+            if let page = page as? TonedPage { page.drawComplete(with: .cropBox, to: cg, annotations: annotations) } else { page.draw(with: .cropBox, to: cg) }
             cg.restoreGState()
             guard let ink, !ink.strokes.isEmpty else { return }
             let placed = ink.transformed(using: PageGeometry.pageToView(box: box, rotation: page.rotation)

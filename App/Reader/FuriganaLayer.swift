@@ -8,7 +8,7 @@ import PDFKit
 import ReaderCore
 
 /// Furigana dessinés sur la page (option) : au-dessus des kanji en horizontal, à droite en vertical.
-/// Positions : texte intégré du PDF (`characterBounds`) ou boîtes de caractères de l'OCR (scans).
+/// Positions : texte intégré du PDF (`textBounds`) ou boîtes de caractères de l'OCR (scans).
 /// Lectures : dictionnaire installé ou `Furigana` (MeCab / analyseur japonais du système).
 enum FuriganaLayer {
     static let storageKey = "reader.furigana"
@@ -229,7 +229,6 @@ enum FuriganaLayer {
         let largest = page.bounds(for: .cropBox).width * largestSizeRatio
         let ns = text as NSString
         var out: [Mark] = []
-        // (`selection(for:)` suit les index de `page.string` ; `characterBounds` compte autrement les fins de ligne.)
         func bounds(_ range: NSRange) -> CGRect { page.selection(for: range)?.bounds(for: page) ?? .null }
         var lineRanges: [NSRange] = []
         ns.enumerateSubstrings(in: NSRange(location: 0, length: ns.length), options: [.byLines, .substringNotRequired]) { _, r, _, _ in

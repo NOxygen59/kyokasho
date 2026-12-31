@@ -76,6 +76,7 @@ public struct LibraryDocument: Codable, Identifiable, Hashable, Sendable {
 
     /// Page source pour un numéro imprimé (borné au document).
     public func sourceIndex(forPrintedPage n: Int) -> Int {
+        let n = max(-1_000_000, min(n, 1_000_000))  // Un nombre démesuré collé dans le champ ferait déborder les calculs.
         if let numbers = PrintedPageNumbers.numbers(for: id, pageCount: pageCount) {
             // Numéro exact, sinon la première page qui vient après (numéro retiré avec sa page), sinon une page ajoutée à la fin.
             return numbers.firstIndex(of: n) ?? numbers.firstIndex { ($0 ?? .min) > n }

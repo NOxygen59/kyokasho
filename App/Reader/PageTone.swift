@@ -188,9 +188,9 @@ final class TonedPage: PDFPage {
 
     /// Page et surlignages, pour une image faite hors de la `PDFView`. Elle les ajoute d'elle-même sur une page posée comme une image
     /// (teintée ou nettoyée d'avance) ; sans cela, la feuille qui se tourne arrivait sans eux.
-    func drawComplete(with box: PDFDisplayBox, to context: CGContext) {
+    func drawComplete(with box: PDFDisplayBox, to context: CGContext, annotations: [PDFAnnotation]) {
         guard drawPage(with: box, to: context) else { return }
-        for annotation in annotations where annotation.shouldDisplay { annotation.draw(with: box, in: context) }
+        for annotation in annotations { annotation.draw(with: box, in: context) }
     }
 
     /// Vrai si la page a été posée comme une image, sans ses annotations.

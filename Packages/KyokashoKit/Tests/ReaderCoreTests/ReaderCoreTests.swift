@@ -211,6 +211,8 @@ final class DatabaseTests: XCTestCase {
         XCTAssertEqual(doc.pageLabel(13), "10")
         XCTAssertEqual(doc.sourceIndex(forPrintedPage: 10), 13)
         XCTAssertEqual(doc.sourceIndex(forPrintedPage: 500), 99)
+        XCTAssertEqual(doc.sourceIndex(forPrintedPage: .max), 99)
+        XCTAssertEqual(doc.sourceIndex(forPrintedPage: .min), 0)
         try db.save(doc)
         XCTAssertEqual(try db.document(id: "d")?.firstPageIndex, 4)
     }

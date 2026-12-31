@@ -317,16 +317,14 @@ public struct PDFTextEngine: OCREngine {
                                  vertical: vertical, confidence: 1))
         }
 
-        // `glyph` : `characterBounds(at:)` ne compte pas les fins de ligne, contrairement au texte.
-        var i = 0, glyph = 0
+        var i = 0
         var previous: CGRect?
         while i < ns.length {
             let range = ns.rangeOfComposedCharacterSequence(at: i)
             let piece = ns.substring(with: range)
             i = NSMaxRange(range)
             if piece == "\n" || piece == "\r" || piece == "\r\n" { flush(); previous = nil; continue }
-            let r = page.characterBounds(at: glyph)
-            glyph += range.length
+            let r = page.textBounds(range)
             // Saut de ligne implicite : le caractère n'est plus sur la même ligne visuelle.
             if let p = previous, !r.isEmpty, abs(r.midY - p.midY) > max(r.height, p.height) * 0.8,
                abs(r.midX - p.midX) > max(r.width, p.width) * 0.8 {

@@ -184,8 +184,7 @@ final class ReaderController: NSObject, ObservableObject {
     /// chaque rafraîchissement de l'écran, ce qui relisait tout le texte de la page).
     @Published var pageHasPDFText = false
     /// Texte de la page touchée / survolée, gardé pour les recherches suivantes sur la même page.
-    /// Texte de la page sous le curseur + correspondance « index de `characterIndex(at:)` → index du texte ».
-    var pageStringCache: (index: Int, string: NSString, map: [Int], hasText: Bool)?
+    var pageStringCache: (index: Int, places: PDFTextPlaces, hasText: Bool)?
     /// `realOCR` des pages hors panneau (évite une lecture du cache SQLite à chaque survol) ; vidé à chaque OCR.
     var realOCRMemo: [Int: OCRPage?] = [:]
     /// OCR retenu de chaque page, versionné (`OCRPageSelection`) : moteur choisi dans le menu du panneau Texte (décision
@@ -870,30 +869,27 @@ final class ReaderController: NSObject, ObservableObject {
         let maxLength = model.dictionary.profile.lookup.scanLength
 
         // 1. Texte intégré du PDF (lu une fois par page, gardé pour le survol).
-        let ns: NSString
-        let map: [Int]
+        let places: PDFTextPlaces
         let pageHasText: Bool
         if let cached = pageStringCache, cached.index == index {
-            ns = cached.string
-            map = cached.map
+            places = cached.places
             pageHasText = cached.hasText
         } else {
-            ns = TwinKanji.plain(page.string ?? "") as NSString
-            map = Self.glyphToStringMap(ns)
-            // Même règle que l'OCR « auto » : au moins 8 vrais caractères (pas seulement des blancs).
-            pageHasText = (ns as String).unicodeScalars.lazy.filter { !CharacterSet.whitespacesAndNewlines.contains($0) }
-                .prefix(8).count >= 8
-            pageStringCache = (index, ns, map, pageHasText)
+            places = PDFTextPlaces(page)
+            pageHasText = places.isEnough
+            pageStringCache = (index, places, pageHasText)
         }
+        let ns = places.text
+        // Marge de toucher : ~14 pt au doigt, ~4 pt au curseur.
+        let margin: CGFloat = fromHover ? 4 : 14
         // OCR déjà fait par un vrai moteur (panneau, furigana) : il passe avant la couche texte du PDF, qui sur
         // un PDF « photo » est souvent l'OCR médiocre de l'appli de scan.
         let realOCR = pageHasText ? await realOCR(source: source) : nil
         // Texte intégré seulement s'il y en a vraiment (un PDF « photo » a souvent une couche vide ou faite
         // de blancs : il passe par l'OCR).
         if pageHasText, realOCR == nil {
-            let glyph = page.characterIndex(at: pagePoint)
             // Point hors du texte (marge, image) : rien à chercher, et surtout pas l'OCR d'une page numérique.
-            guard glyph >= 0, glyph < map.count, let i = Self.stringIndex(near: map[glyph], glyph: glyph, on: page, string: ns) else {
+            guard let i = places.location(at: pagePoint, margin: margin / max(pdfView.scaleFactor, 0.01)) else {
                 if !fromHover, !isStale() { lookupHighlight = [] }
                 return
             }
@@ -928,7 +924,7 @@ final class ReaderController: NSObject, ObservableObject {
                     if piece == "\n" || piece == "\r" { break }
                     text += piece
                     // Rectangle du caractère dans le même repère que le texte (`selection(for:)`).
-                    let bounds = page.selection(for: range)?.bounds(for: page) ?? .zero
+                    let bounds = page.textBounds(range)
                     rects.append(pdfView.convert(bounds, from: page))
                     j = NSMaxRange(range)
                 }
@@ -971,9 +967,7 @@ final class ReaderController: NSObject, ObservableObject {
         guard let ocr, !isStale() else { return }
         // Rotation intrinsèque comprise (photos de pages) : sans elle, le toucher visait à côté.
         let normalized = frame.normalized(pagePoint)
-        // Marge de toucher : ~14 pt au doigt, ~4 pt au curseur, convertis en fraction de la page affichée.
-        let margin: CGFloat = fromHover ? 4 : 14
-        // Largeur affichée de la page (côté qui correspond à l'axe x du repère OCR, rotation comprise).
+        // Marge de toucher convertie en fraction de la page affichée. Largeur affichée de la page (côté qui correspond à l'axe x du repère OCR, rotation comprise).
         let shownWidth = frame.rotation % 180 == 0 ? box.width : box.height
         let tolerance = Double(margin / max(shownWidth * pdfView.scaleFactor, 1))
         guard let hit = ocr.character(at: normalized, tolerance: tolerance) else {
@@ -1010,35 +1004,6 @@ final class ReaderController: NSObject, ObservableObject {
         }
         guard !isStale() else { return }  // `wordStart` attend le dictionnaire.
         present(text: text, rects: rects, anchor: point, context: context, hover: fromHover)
-    }
-
-    /// `characterIndex(at:)` / `characterBounds(at:)` ne comptent pas les fins de ligne de `page.string`
-    /// (vérifié sur Mac) : sans correction, le mot lu glissait d'un caractère par ligne au-dessus.
-    nonisolated static func glyphToStringMap(_ ns: NSString) -> [Int] {
-        var map: [Int] = []
-        map.reserveCapacity(ns.length)
-        for i in 0..<ns.length {
-            let unit = ns.character(at: i)
-            if unit != 0x0A, unit != 0x0D { map.append(i) }
-        }
-        return map
-    }
-
-    /// Index du texte pour le caractère `glyph`, contrôlé par sa position : si PDFKit compte autrement
-    /// (espaces ajoutées…), on cherche à côté le caractère qui est vraiment à cet endroit.
-    static func stringIndex(near guess: Int, glyph: Int, on page: PDFPage, string ns: NSString) -> Int? {
-        let target = page.characterBounds(at: glyph)
-        guard target.width > 0 || target.height > 0 else { return guess }
-        let center = CGPoint(x: target.midX, y: target.midY)
-        for delta in [0, -1, 1, -2, 2, -3, 3, -4, 4] {
-            let i = guess + delta
-            guard i >= 0, i < ns.length else { continue }
-            let unit = ns.character(at: i)
-            if unit == 0x0A || unit == 0x0D { continue }
-            if let r = page.selection(for: NSRange(location: i, length: 1))?.bounds(for: page),
-               r.insetBy(dx: -1, dy: -1).contains(center) { return i }
-        }
-        return nil
     }
 
     func present(text: String, rects: [CGRect], anchor: CGPoint, context: LookupContext, hover: Bool = false) {
