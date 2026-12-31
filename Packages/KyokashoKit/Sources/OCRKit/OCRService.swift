@@ -297,6 +297,8 @@ public actor OCRService {
         let decoder = JSONDecoder()
         var bestByPage: [Int: OCRPage] = [:]
         for record in records {
+            // Recherche remplacée, effacée, ou livre fermé : le reste du livre ne se lit plus.
+            guard !Task.isCancelled else { return [] }
             guard let rank = engines.firstIndex(of: record.engine),
                   let stored = try? decoder.decode(OCRPage.self, from: record.json),
                   let page = stored.readable(atAdditionalRotation: rotations[record.pageIndex] ?? 0), !page.lines.isEmpty,

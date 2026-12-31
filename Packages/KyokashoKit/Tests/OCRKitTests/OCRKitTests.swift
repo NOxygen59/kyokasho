@@ -256,6 +256,12 @@ final class ServiceTests: XCTestCase {
         XCTAssertTrue(hits[0].context.contains("局部照明"))
         let none = service.search("家具", documentId: "d", engines: [OCREngineID.vision])
         XCTAssertTrue(none.isEmpty)
+        // Abandonnée, elle s'arrête au lieu de lire le livre jusqu'au bout.
+        let left = await Task.detached { () -> Int in
+            withUnsafeCurrentTask { $0?.cancel() }
+            return service.search("局部", documentId: "d", engines: [OCREngineID.vision]).count
+        }.value
+        XCTAssertEqual(left, 0)
     }
 
     func testBenchStorage() throws {

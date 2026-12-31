@@ -102,6 +102,8 @@ final class ReaderController: NSObject, ObservableObject {
     var pendingResults: [SearchResult] = []
     /// Numéro de la recherche en cours : les résultats OCR d'une ancienne recherche sont ignorés.
     var searchToken = 0
+    /// La recherche OCR et IA en cours : arrêtée dès qu'elle ne sert plus.
+    var searchTask: Task<[(page: Int, context: String, ai: Bool)], Never>?
     /// Recherche dans le texte OCR et IA en cours : la fin de la recherche PDFKit ne suffit pas à dire « fini ».
     var ocrSearchRunning = false
     var flushScheduled = false

@@ -21,7 +21,7 @@ class Recette164FixesTests(unittest.TestCase):
         self.assertIn("DocumentAITextStore.read(documentId: documentId, reader: ModelSpec.ovisocr2.id", search)
         controller = source("App/Reader/ReaderController.swift")
         self.assertIn("isSearching = ocrSearchRunning", controller)
-        self.assertLess(search.index("ocrSearchRunning = true"), search.index("pdf.beginFindString("))
+        self.assertLess(search.index("ocrSearchRunning = true"), search.index("pdf.beginFindStrings("))
         screen = source("App/Reader/ReaderScreen.swift")
         self.assertEqual(screen.count("openLineEditor: { [sheet = $sheet] in sheet.wrappedValue = .lineEditor }"), 2)
         service = source("Packages/KyokashoKit/Sources/OCRKit/OCRService.swift")

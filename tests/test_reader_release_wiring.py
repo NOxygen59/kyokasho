@@ -56,6 +56,14 @@ class ReaderReleaseWiringTests(unittest.TestCase):
         self.assertIn("ink.showToolPicker(false)", close)
         self.assertIn("ink.setEditing(false)", close)
 
+    def test_an_abandoned_search_stops(self):
+        # Une recherche remplacée, effacée, ou un livre fermé : le reste du livre ne se lit plus pour rien.
+        ocr = source("Reader/ReaderController+OCR.swift")
+        self.assertIn("searchTask?.cancel()", ocr.split("private func closeWork() {", 1)[1].split("\n    }\n", 1)[0])
+        search = source("Reader/ReaderController+Search.swift").split("    func search(_ query: String) {", 1)[1]
+        self.assertLess(search.index("searchTask?.cancel()"), search.index("guard !trimmed.isEmpty else {"))
+        self.assertIn("guard !Task.isCancelled else { return [] }", search.split("static func aiTextHits(", 1)[1].split("\n    }\n", 1)[0])
+
     def test_reader_release_is_logged(self):
         self.assertRegex(source("Reader/ReaderController.swift"), r'deinit \{[^\n]*Diagnostics\.log\("lecteur libéré"')
 

@@ -402,6 +402,7 @@ extension ReaderController {
         ink.showToolPicker(false)
         pdfView.resignFirstResponder()
         pdf?.cancelFindString()
+        searchTask?.cancel()
         observers.forEach(NotificationCenter.default.removeObserver)
         observers.removeAll()
         // Libère tout de suite le PDF (et ses pages copiées) au lieu d'attendre la fin de la vue.

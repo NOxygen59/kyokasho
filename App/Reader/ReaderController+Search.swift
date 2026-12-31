@@ -58,6 +58,7 @@ extension ReaderController {
     func search(_ query: String) {
         guard document.capabilities.textAnalysis, let pdf else { return }
         pdf.cancelFindString()
+        searchTask?.cancel()
         searchResults = []
         pendingResults = []
         searchToken += 1
@@ -83,13 +84,15 @@ extension ReaderController {
         let engines = Self.searchEngines
         let service = model.ocr
         let pageCount = document.pageCount
+        let work = Task.detached(priority: .userInitiated) { () -> [(page: Int, context: String, ai: Bool)] in
+            let ocr = service.search(trimmed, documentId: documentId, engines: engines)
+            let found = Set(ocr.map(\.page))
+            let ai = Self.aiTextHits(trimmed, documentId: documentId, pageCount: pageCount, skipping: found)
+            return ocr.map { ($0.page, $0.context, false) } + ai.map { ($0.page, $0.context, true) }
+        }
+        searchTask = work
         Task { [weak self] in
-            let hits = await Task.detached(priority: .userInitiated) { () -> [(page: Int, context: String, ai: Bool)] in
-                let ocr = service.search(trimmed, documentId: documentId, engines: engines)
-                let found = Set(ocr.map(\.page))
-                let ai = Self.aiTextHits(trimmed, documentId: documentId, pageCount: pageCount, skipping: found)
-                return ocr.map { ($0.page, $0.context, false) } + ai.map { ($0.page, $0.context, true) }
-            }.value
+            let hits = await work.value
             guard let self, token == self.searchToken else { return }
             self.ocrSearchRunning = false
             let pdfPages = Set((self.searchResults + self.pendingResults).filter { !$0.fromOCR }.map(\.sourcePage))
@@ -114,6 +117,7 @@ extension ReaderController {
             return []
         }
         for page in pages where page < pageCount && !skipping.contains(page) {
+            guard !Task.isCancelled else { return [] }
             guard let text = DocumentAITextStore.read(documentId: documentId, reader: ModelSpec.ovisocr2.id, page: page),
                   let range = text.range(of: query, options: [.caseInsensitive, .widthInsensitive, .diacriticInsensitive])
             else { continue }
