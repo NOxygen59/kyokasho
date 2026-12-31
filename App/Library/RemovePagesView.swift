@@ -130,9 +130,7 @@ struct RemovePagesView: View {
                 Button("Annuler", role: .cancel) {}
                 Button("Supprimer", role: .destructive) { remove() }
             } message: {
-                if selected.count == 1 {
-                    Text("Page \(labels(selected.sorted())). Elle sera retirée du document. Pendant 30 jours, tu pourras la restaurer avec ses notes, dessins et analyses ; ensuite elle sera effacée. Les cartes de révision sont gardées.")
-                } else { Text("Pages \(labels(selected.sorted())). Elles seront retirées du document. Pendant 30 jours, tu pourras les restaurer avec leurs notes, dessins et analyses ; ensuite elles seront effacées. Les cartes de révision sont gardées.") }
+                Text("Pages \(labels(selected.sorted())). Elles seront retirées du document. Pendant 30 jours, tu pourras les restaurer avec leurs notes, dessins et analyses ; ensuite elles seront effacées. Les cartes de révision sont gardées.")
             }
             .appAlert("Restaurer ces pages ?", isPresented: Binding(get: { restoring != nil }, set: { if !$0 { restoring = nil } })) {
                 Button("Annuler", role: .cancel) {}

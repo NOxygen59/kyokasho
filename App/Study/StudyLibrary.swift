@@ -231,8 +231,10 @@ final class StudyLibrary: ObservableObject {
         do { attempts = try Self.folder.attempts(failure: unread) } catch { unread(error) }
         if !isDraftUnsaved {
             // Rendu juste avant un arrêt de l'app : sa remise se finit, et il n'est pas proposé une seconde fois.
-            if let copy = try? Self.folder.submittedDraft(), save(copy) { keep(nil) }
-            do { draft = try Self.folder.draft() } catch {
+            do {
+                if let copy = try Self.folder.submittedDraft(), save(copy) { keep(nil) }
+                draft = try Self.folder.draft()
+            } catch {
                 damaged.insert(Self.draftFile)
                 Diagnostics.failure("etude_examens_lecture", zone: .revision, error: error, documentId: nil, once: true)
             }

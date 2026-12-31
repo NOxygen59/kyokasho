@@ -54242,13 +54242,6 @@
         }
       }
     },
-    "Page %@. Elle sera retirée du document. Pendant 30 jours, tu pourras la restaurer avec ses notes, dessins et analyses ; ensuite elle sera effacée. Les cartes de révision sont gardées.": {
-      "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Page %@. It will be removed from the document. For 30 days you can restore it with its notes, drawings and analyses; then it will be erased. Review cards are kept." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Page %@. Elle sera retirée du document. Pendant 30 jours, tu pourras la restaurer avec ses notes, dessins et analyses ; ensuite elle sera effacée. Les cartes de révision sont gardées." } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "第 %@ 页。它将从文档中移除。30 天内可连同笔记、绘图和分析一起恢复；之后将被清除。复习卡片会保留。" } }
-      }
-    },
     "Pages %@. Elles seront retirées du document. Pendant 30 jours, tu pourras les restaurer avec leurs notes, dessins et analyses ; ensuite elles seront effacées. Les cartes de révision sont gardées.": {
       "localizations": {
         "en": {
