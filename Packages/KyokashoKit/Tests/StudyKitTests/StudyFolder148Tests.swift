@@ -220,6 +220,45 @@ final class StudyFolder148Tests: XCTestCase {
         XCTAssertFalse(try FileManager.default.contentsOfDirectory(atPath: root.appendingPathComponent("livres").path).contains { $0.hasPrefix("illisible.") })
     }
 
+    private var aside: [StudyChoices] {
+        get throws {
+            let books = root.appendingPathComponent("livres")
+            return try FileManager.default.contentsOfDirectory(atPath: books.path).filter { $0.hasPrefix("illisible.") }.map {
+                try JSONDecoder().decode(StudyChoices.self, from: Data(contentsOf: books.appendingPathComponent("\($0)/choix.json")))
+            }
+        }
+    }
+
+    /// Coupée sans que rien ne le dise, et mieux contrôlée : elle gagne, mais l'ancien dossier, avec sa correction, reste à côté.
+    func testACorrectionWithoutItsSentenceKeepsTheOldFolder() throws {
+        let archive = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".zip")
+        defer { try? FileManager.default.removeItem(at: archive) }
+        let whole = try folder.book("source"), choices = try folder.choices("source")
+        var better = whole
+        (better.control, better.sentences) = (.max, Array(whole.sentences.prefix(2)))
+        try folder.save(StudyChoices(), for: "source")
+        try folder.save(better, StudyChoices())
+        try folder.export(to: archive)
+        try folder.save(whole, choices)
+        XCTAssertEqual(try aside, [])
+        for number in 1...2 {
+            _ = try folder.add(contentsOf: archive, work: root.appendingPathComponent("import \(number)"), correcting: { ManualReader.applying($1, to: $0, tokens: nil) })
+            XCTAssertEqual(try folder.book("source").sentences.count, 2)
+            XCTAssertEqual(try aside, [choices], "Une seule fois, même importée deux fois.")
+        }
+    }
+
+    /// Déplacé vers un livre déjà lu : la correction que l'un des deux ne peut plus porter reste à côté.
+    func testAMovedBookKeepsTheCorrectionsItCannotCarry() throws {
+        let whole = try folder.book("source"), choices = try folder.choices("source")
+        var short = whole
+        (short.id, short.control, short.sentences) = ("cible", 9, Array(whole.sentences.prefix(2)))
+        try folder.save(short, StudyChoices())
+        try folder.move(from: "source", to: "cible")
+        XCTAssertEqual(try folder.bookIds().filter { $0 == "source" }, [])
+        XCTAssertEqual(try aside, [choices])
+    }
+
     /// Une copie rangée sous le nom d'un autre examen ne dit rien de celui-ci.
     func testADraftIsNotDroppedForTheCopyOfAnother() throws {
         let draft = try XCTUnwrap(folder.draft())

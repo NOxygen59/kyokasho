@@ -78,7 +78,8 @@ public struct StudyFolder: Sendable {
 
     /// Le livre, ses choix et son français d'un seul geste : préparés à côté, puis échangés avec l'ancien dossier. Interrompu, l'ancien
     /// reste entier. Sans `choices`, ceux du disque restent ; le français du disque est complété, jamais perdu.
-    /// `isRepair` : l'ancien dossier, abîmé, n'est pas lu ; il est gardé à côté, dans le même geste.
+    /// `isRepair` : l'ancien dossier, abîmé, n'est pas lu ; il est gardé à côté, dans le même geste. Il l'est aussi, d'où que vienne le
+    /// nouveau, quand une correction faite à la main n'a pas retrouvé sa phrase.
     public func save(_ book: StudyBook, _ choices: StudyChoices? = nil, isRepair: Bool = false) throws {
         guard Self.isSafe(book.id) else { throw CocoaError(.fileWriteInvalidFileName) }
         let choices = try choices ?? self.choices(book.id), french = isRepair ? book.french : try self.french(book.id).merging(book.french) { _, new in new }
@@ -96,7 +97,8 @@ public struct StudyFolder: Sendable {
         if !french.isEmpty { try write(Self.encoder.encode(french), folder.appendingPathComponent("francais.json")) }
         try write(Self.encoder.encode(book.pages), folder.appendingPathComponent("pages.json"))
         guard FileManager.default.fileExists(atPath: target.path) else { return try FileManager.default.moveItem(at: folder, to: target) }
-        _ = try isRepair ? FileManager.default.replaceItemAt(target, withItemAt: folder, backupItemName: Self.asideName(book.id), options: .withoutDeletingBackupItem) : FileManager.default.replaceItemAt(target, withItemAt: folder)
+        let keepsOld = isRepair || (try? self.choices(book.id))?.losesCorrection(in: choices) ?? true
+        _ = try keepsOld ? FileManager.default.replaceItemAt(target, withItemAt: folder, backupItemName: Self.asideName(book.id), options: .withoutDeletingBackupItem) : FileManager.default.replaceItemAt(target, withItemAt: folder)
     }
 
     public func save(_ choices: StudyChoices, for id: String) throws {
@@ -159,14 +161,14 @@ public struct StudyFolder: Sendable {
     /// phrases coupée ne remplace jamais une liste entière ; à contrôle égal, l'entière remplace la coupée.
     /// `moving` : `mine` est une simple lecture du nouveau document ; `other` sait aussi ce qu'il y avait sur les pages retirées.
     private func joined(_ mine: Version, _ other: Version, _ correcting: Correcting, moving: Bool = false) -> Version {
-        let isMineCut = Self.isCut(mine), isOtherCut = Self.isCut(other), gain = other.book.control - mine.book.control
-        let takesOther = isMineCut == isOtherCut ? gain > 0 : isMineCut && gain >= 0
+        let isMineCut = Self.isCut(mine), isOtherCut = Self.isCut(other), isBetter = other.book.control > mine.book.control
+        let takesOther = isMineCut == isOtherCut ? isBetter : isMineCut && other.book.control >= mine.book.control
         var book = takesOther ? other.book.following(pages: mine.book.present, count: mine.book.count)
             : moving && mine.book.control == 0 ? other.book.renewed(by: mine.book) : mine.book
         (book.id, book.pageState) = (mine.book.id, mine.book.pageState)
         book.french = mine.book.french.merging(other.book.french) { _, new in new } // une base refaite sur le Mac apporte ses corrections
         var choices = mine.choices.following(mine.book, to: book)
-        choices.merge(other.choices.following(other.book, to: book), isChecked: gain > 0)
+        choices.merge(other.choices.following(other.book, to: book), isChecked: isBetter)
         // Liste entière : un choix qui n'y retrouve pas sa phrase la ferait passer pour coupée.
         if !(takesOther ? isOtherCut : isMineCut) { choices = choices.known(in: book) }
         book = correcting(book, choices)
@@ -189,7 +191,7 @@ public struct StudyFolder: Sendable {
         }
         let both = joined(there, moved, correcting, moving: true)
         try save(both.book, both.choices, isRepair: Self.isCut(there))
-        if Self.isCut(moved) { try setAside(old) } else { try remove(old) }
+        if Self.isCut(moved) || moved.choices.losesCorrection(in: both.choices) { try setAside(old) } else { try remove(old) }
     }
 
     public struct Move: Codable, Equatable, Sendable {

@@ -201,7 +201,10 @@ public struct StudyChoices: Codable, Equatable, Sendable {
     /// Les choix dont la phrase n'est pas dans le livre : sa liste a été coupée entre deux lignes, et le reste se lit comme si de rien n'était.
     func missing(in book: StudyBook) -> Set<String> { reserved.union(approved).union(rejected).union(corrected.keys).subtracting(book.sentences.map(\.id)) }
 
-    /// Sans eux.
+    /// Une phrase corrigée à la main que `next` n'a plus : personne d'autre ne sait ce qui avait été écrit.
+    func losesCorrection(in next: StudyChoices) -> Bool { !Set(corrected.values.map(\.original)).isSubset(of: next.corrected.values.map(\.original)) }
+
+    /// Sans ceux dont la phrase manque.
     public func known(in book: StudyBook) -> StudyChoices {
         let missing = missing(in: book)
         var out = self
