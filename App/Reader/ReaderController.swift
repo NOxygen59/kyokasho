@@ -52,7 +52,11 @@ final class ReaderController: NSObject, ObservableObject {
     @Published var openNote: PageComment? {
         // Fenêtre de note fermée ou changée : rappels reprogrammés avec le texte enregistré (revue R2 NOTIF n°6),
         // pas à chaque mot tapé.
-        didSet { if let old = oldValue, old.id != openNote?.id { model.refreshNotesAfterPendingWrites() } }
+        didSet {
+            if let old = oldValue, old.id != openNote?.id { model.refreshNotesAfterPendingWrites() }
+            // Une autre note s'ouvre : le prochain toucher ne pose plus l'ancre de la précédente.
+            if let placing = placingAnchorFor, let openNote, openNote.id != placing.id { placingAnchorFor = nil }
+        }
     }
     /// Note qui attend son ancre : le prochain toucher sur la page la pose.
     @Published var placingAnchorFor: PageComment?

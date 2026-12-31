@@ -155,6 +155,7 @@ struct NoteCanvas: UIViewRepresentable {
 
     func updateUIView(_ canvas: PKCanvasView, context: Context) {
         context.coordinator.onChange = onChange
+        context.coordinator.show(note.body)
         apply(to: canvas)
     }
 
@@ -184,6 +185,13 @@ struct NoteCanvas: UIViewRepresentable {
             pendingText = textView.text
             fitText()
             schedule()
+        }
+
+        /// Texte changé ailleurs (liste du panneau) : sans lui, la frappe suivante remettrait l'ancien. Jamais pendant une saisie.
+        func show(_ body: String) {
+            guard pendingText == nil, let textView, textView.markedTextRange == nil, textView.text != body else { return }
+            textView.text = body
+            fitText()
         }
 
         /// La feuille s'allonge avec le texte (jamais moins que la taille de départ).

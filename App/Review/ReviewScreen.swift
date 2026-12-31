@@ -245,7 +245,7 @@ struct ReviewScreen: View {
         guard let session = CardTrip.shared.session else { return false }
         CardTrip.shared.session = nil
         // Séance d'un autre choix de cartes, abandonnée en route : on repart de zéro.
-        guard session.grammarOnly == grammarOnly else { return false }
+        guard session.grammarOnly == grammarOnly, session.isFromStudy == isFromStudy else { return false }
         let journey = DiagnosticJourney(.revision, "revision_reprise")
         reviewed = session.reviewed
         again = session.again

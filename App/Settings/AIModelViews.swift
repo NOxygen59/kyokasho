@@ -295,7 +295,8 @@ struct QwenChatView: View {
                 } else {
                     Button(action: send) { Image(systemName: "arrow.up.circle.fill").font(.title2) }
                         .disabled(!canAsk || waitingQuestion != nil || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                        .keyboardShortcut(.return, modifiers: .command)
+                        // Seulement depuis le champ : le chat peut être couvert par ses réglages ou par une autre fenêtre.
+                        .keyboardShortcut(fieldFocused ? KeyboardShortcut(.return, modifiers: .command) : nil)
                         .accessibilityLabel("Envoyer (⌘ ↩)")
                 }
             }

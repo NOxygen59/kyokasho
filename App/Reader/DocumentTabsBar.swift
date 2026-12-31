@@ -56,10 +56,10 @@ struct ReaderTabsHost: View {
         .onAppear {
             Diagnostics.log("lecteur affiché", "lecteur")
             // L'accueil reste dessous : son livre survolé ne doit plus répondre au clic droit.
-            SecondaryClick.shared.forget()
+            SecondaryClick.shared.cover()
             if model.tabs.showsMemoryWarning { showNotice() }
         }
-        .onDisappear { hideTask?.cancel() }
+        .onDisappear { hideTask?.cancel(); SecondaryClick.shared.uncover() }
     }
 
     private func showNotice() {

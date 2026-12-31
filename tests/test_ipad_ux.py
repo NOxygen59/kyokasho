@@ -311,7 +311,7 @@ class IPadUXTests(unittest.TestCase):
     def test_grammar_session_never_leaks_into_the_full_one(self):
         review = (ROOT / "App/Review/ReviewScreen.swift").read_text()
         # Une séance de grammaire quittée pour un livre, puis abandonnée, ne limite pas « Révisions » à la grammaire.
-        self.assertIn("guard session.grammarOnly == grammarOnly else { return false }", review.split("func resumeSession()", 1)[1])
+        self.assertIn("guard session.grammarOnly == grammarOnly, session.isFromStudy == isFromStudy else { return false }", review.split("func resumeSession()", 1)[1])
         self.assertIn("review.store.next(grammarOnly: grammarOnly,", review)
         self.assertNotIn("dismiss() }", review, "fermer passe par `leave`, qui ramène à « Étudier »")
         library = (ROOT / "App/Library/LibraryView.swift").read_text()

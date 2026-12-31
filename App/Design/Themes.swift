@@ -400,7 +400,9 @@ final class ThemeManager: ObservableObject {
         guard textSizePending || night != self.night, documentSpace == nil else { return }
         // Feuille ouverte : aucune notification commune à leur fermeture ; on revient voir chaque seconde, et
         // seulement tant qu'une taille attend (revue Codex, passage 2 : Notes fermée, tailles mélangées sinon).
-        guard !Self.sheetPresented else {
+        // Le chat de l'accueil est une fenêtre de l'app : reconstruire la racine couperait sa réponse.
+        let chat = ChatWindow.shared
+        guard !Self.sheetPresented, chat.documentId == nil, !chat.general, !chat.listing else {
             textSizeRetry = Timer.scheduledTimer(withTimeInterval: 1, repeats: false) { [weak self] _ in
                 Task { @MainActor in self?.applyTextSizeIfIdle() }
             }

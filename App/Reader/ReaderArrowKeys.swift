@@ -78,6 +78,7 @@ final class ReaderArrowKeys {
         self.owner = nil
         turnPage = nil
         host = nil
+        webOpen = false // le navigateur part avec son lecteur
     }
 
     private func editingChanged(_ field: AnyObject?, editing: Bool) {

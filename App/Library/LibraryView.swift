@@ -390,7 +390,12 @@ struct LibraryView: View {
             guard let request, let document = model.documents.first(where: { $0.id == request.documentId }) else { return }
             model.pageEditRequest = nil
             // Le lecteur (plein écran) finit de se fermer avant d'ouvrir la fenêtre.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { editingPages = PageEditTarget(document: document, page: request.page) }
+            let serial = model.openRequestSerial
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) {
+                // Un autre livre ouvert entre-temps l'emporte.
+                guard model.openDocumentId == nil, model.openRequestSerial == serial else { return }
+                editingPages = PageEditTarget(document: document, page: request.page)
+            }
         }
     }
 

@@ -66,7 +66,9 @@ class AppWindowsWiringTests(unittest.TestCase):
         self.assertEqual(menu.count("buttonMaskRequired"), 1)
         self.assertIn("click.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.indirectPointer.rawValue)]", menu)
         host = (APP / "Reader/DocumentTabsBar.swift").read_text(encoding="utf-8")
-        self.assertIn("SecondaryClick.shared.forget()", host[host.index(".onAppear {"):host.index(".onDisappear {")])
+        self.assertIn("SecondaryClick.shared.cover()", host[host.index(".onAppear {"):host.index(".onDisappear {")])
+        self.assertIn(".onDisappear { hideTask?.cancel(); SecondaryClick.shared.uncover() }", host)
+        self.assertIn("if let hovered, hovered.id != covered { hovered.open() }", menu)
 
     def test_theme_settings_do_not_rely_on_the_environment(self):
         """Plantage iPad 1.9.2 (iOS 16.6.1) : `ThemeManager` absent de l'environnement dans `ThemeAppearancePicker`."""

@@ -30,7 +30,7 @@ class DynamicTypeWiringTests(unittest.TestCase):
         self.assertIn('"|" + Atelier.textSizeCategory.rawValue', THEMES)
         idle = re.search(r"private func applyTextSizeIfIdle\(\) \{.*?\n    \}", THEMES, re.S).group(0)
         self.assertIn("guard textSizePending || night != self.night, documentSpace == nil else { return }", idle)
-        self.assertIn("guard !Self.sheetPresented else {", idle)
+        self.assertIn("guard !Self.sheetPresented, chat.documentId == nil, !chat.general, !chat.listing else {", idle)
         self.assertIn("textSizeRetry = Timer.scheduledTimer(withTimeInterval: 1, repeats: false)", idle)
         self.assertLess(idle.index("textSizeRetry?.invalidate()"), idle.index("guard textSizePending"))
         self.assertIn("rootViewController?.presentedViewController != nil", THEMES)

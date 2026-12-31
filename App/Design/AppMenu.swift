@@ -290,10 +290,12 @@ private struct SubMenuRow<Label: View, Content: View>: View {
 
     func leave(_ id: UUID) { if hovered?.id == id { hovered = nil } }
 
-    /// Un écran vient couvrir la vue survolée : elle peut ne jamais apprendre que le pointeur l'a quittée.
-    func forget() { hovered = nil }
+    /// Vue survolée quand le lecteur l'a couverte : pointeur immobile, elle se croit toujours survolée. Elle répond de nouveau ensuite.
+    private var covered: UUID?
+    func cover() { covered = hovered?.id }
+    func uncover() { covered = nil }
 
-    @objc private func clicked() { hovered?.open() }
+    @objc private func clicked() { if let hovered, hovered.id != covered { hovered.open() } }
 
     func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
 }

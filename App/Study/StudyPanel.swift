@@ -92,7 +92,8 @@ struct StudyPanel: View {
                                              let serial = model.openRequestSerial
                                              Task {
                                                  await QwenChatView.stopped()
-                                                 guard model.openRequestSerial == serial else { return }
+                                                 // Livre quitté pendant l'attente : ne rien rouvrir par-dessus l'accueil.
+                                                 guard model.openRequestSerial == serial, model.openDocumentId == reader.document.id else { return }
                                                  ReaderTabHandoff.shared.prepare()
                                                  model.openDocumentId = book.id
                                              }
@@ -998,7 +999,15 @@ struct StudyNotesTab: View {
         .appSheet(item: $markdownFile, size: .framed) { ExportWindow(files: [$0.url]) }
         .onAppear { loadDraft(page); refreshPending() }
         .onChange(of: page) { loadDraft($0); refreshPending() }
+        // La fenêtre fermée enregistre après coup sa dernière frappe : la reprendre si rien n'est encore changé ici.
+        .onChange(of: editedBody) { [editedBody] body in if let body, editText == editedBody { editText = body } }
+        .onChange(of: reader.openNote?.id) { id in
+            if let id, id == editingID, let note = reader.notes.first(where: { $0.id == id }) { saveEdit(note) }
+        }
     }
+
+    /// Texte enregistré de la note en cours de modification.
+    private var editedBody: String? { editingID.flatMap { id in reader.notes.first { $0.id == id }?.body } }
 
     private func refreshPending() {
         pendingPages = NoteDraftStore.pendingPages(drafts.drafts(documentId: reader.document.id))
@@ -1119,7 +1128,11 @@ struct StudyNotesTab: View {
         }
     }
 
+    /// Un seul texte se modifie à la fois : celui d'une autre note est enregistré avant, et la fenêtre de celle-ci se ferme.
     private func startEdit(_ comment: PageComment) {
+        guard editingID != comment.id else { editFocused = true; return }
+        if let other = reader.notes.first(where: { $0.id == editingID }) { saveEdit(other) }
+        if reader.openNote?.id == comment.id { reader.openNote = nil }
         editText = comment.body
         editingID = comment.id
         editFocused = true
