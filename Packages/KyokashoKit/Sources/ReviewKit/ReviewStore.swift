@@ -257,6 +257,11 @@ public final class ReviewStore: @unchecked Sendable {
         }
     }
 
+    /// Toutes les clés : une liste de vingt mille mots se compare ici, sans vingt mille paramètres SQL.
+    public func allKeys() throws -> Set<String> {
+        try writer.read { db in Set(try String.fetchAll(db, StudyCard.select(Column("key")))) }
+    }
+
     /// Cartes déjà créées pour ces clés, avec le document d'où chacune vient (`""` : aucun) — PLAN-CARTES-001, E2,
     /// DEC-CA-03 : « déjà en carte » et « déjà en carte (autre livre) » dans « Créer des cartes de cette page ».
     public func existingCardDocuments(_ keys: [String]) throws -> [String: String] {

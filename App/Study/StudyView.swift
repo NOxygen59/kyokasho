@@ -11,7 +11,7 @@ import SwiftUI
 /// « Étudier » (maquette acceptée par NOxygen59 le 27/12/2026) : les leçons de ses manuels, leurs mots et leurs kanjis à gauche, la fiche à
 /// droite. Examen et « Ma base » s'ouvrent à la place.
 struct StudyView: View {
-    private enum Kind: String { case lessons, words, kanji }
+    private enum Kind: String { case lessons, words, kanji, lists }
 
     @EnvironmentObject private var app: AppModel
     @EnvironmentObject private var dictionary: DictionaryModel
@@ -84,17 +84,19 @@ struct StudyView: View {
     private var study: some View {
         VStack(alignment: .leading, spacing: 12) {
             header
-            HStack(alignment: .top, spacing: Atelier.gap) {
-                list.frame(width: Self.listWidth)
-                panel.overlay(alignment: .bottomTrailing) {
-                    // Une leçon n'a pas de coin où déplier la zone : elle s'ouvre tout de suite en fenêtre.
-                    if !hasCorner, writing != .window {
-                        NewLayoutRoundButton(icon: WritingPlace.icon, label: WritingPlace.label) {
-                            // On n'y vient pas du coin d'un mot : ses traits ne suivent pas.
-                            WritingPad.shared.close()
-                            writing = .window
+            if showsLists, let lists = StudyListsView.bundled { StudyListsView(url: lists, level: $level, query: $query) } else {
+                HStack(alignment: .top, spacing: Atelier.gap) {
+                    list.frame(width: Self.listWidth)
+                    panel.overlay(alignment: .bottomTrailing) {
+                        // Une leçon n'a pas de coin où déplier la zone : elle s'ouvre tout de suite en fenêtre.
+                        if !hasCorner, writing != .window {
+                            NewLayoutRoundButton(icon: WritingPlace.icon, label: WritingPlace.label) {
+                                // On n'y vient pas du coin d'un mot : ses traits ne suivent pas.
+                                WritingPad.shared.close()
+                                writing = .window
+                            }
+                            .padding(16)
                         }
-                        .padding(16)
                     }
                 }
             }
@@ -116,9 +118,10 @@ struct StudyView: View {
             chip(String(localized: "Leçons"), isOn: kind == .lessons && !isSearching) { kind = .lessons; endSearch() }
             chip(String(localized: "Mots"), isOn: kind == .words && !isSearching) { kind = .words; endSearch() }
             chip(String(localized: "Kanji"), isOn: kind == .kanji && !isSearching) { kind = .kanji; endSearch() }
+            if StudyListsView.bundled != nil { chip(String(localized: "Listes"), isOn: showsLists) { kind = .lists; endSearch() } }
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundStyle(Atelier.textSecondary)
-                TextField(String(localized: "Tournure, mot, sens"), text: $query).focused($isTyping).autocorrectionDisabled().textInputAutocapitalization(.never)
+                TextField(showsLists ? String(localized: "Chercher une liste") : String(localized: "Tournure, mot, sens"), text: $query).focused($isTyping).autocorrectionDisabled().textInputAutocapitalization(.never)
                 if !query.isEmpty {
                     Button { clearSearchField { query = "" } } label: {
                         Image(systemName: "xmark.circle.fill").foregroundStyle(Atelier.textTertiary).frame(width: 44, height: 44).contentShape(Rectangle())
@@ -202,7 +205,10 @@ struct StudyView: View {
 
     // MARK: - Liste
 
-    private var isSearching: Bool { !search.isEmpty }
+    /// Dans « Listes », le champ cherche une liste, pas une leçon.
+    private var isSearching: Bool { !showsLists && !search.isEmpty }
+    /// Un paquet public n'a pas les listes : Étudier y revient aux leçons.
+    private var showsLists: Bool { kind == .lists && StudyListsView.bundled != nil }
     private var search: String { query.trimmingCharacters(in: .whitespaces) }
     private var filter: StudyFilter { StudyFilter(status: status, order: order, isInBooks: isInBooks) }
     private var items: [StudyItem] { library.shelf.items[level] ?? [] }
@@ -224,7 +230,7 @@ struct StudyView: View {
                     if isSearching { results } else {
                         notes
                         switch kind {
-                        case .lessons: lessons
+                        case .lessons, .lists: lessons
                         case .words:
                             let shown = sorted(index.words.filter { isShown(words.key($0.base, in: review.keys)) })
                             if shown.isEmpty, !index.words.isEmpty { hint(String(localized: "Aucune fiche ne correspond.")) }
@@ -275,7 +281,7 @@ struct StudyView: View {
         switch kind {
         case .words: Text("\(index.words.count) mots de tes manuels \(level)")
         case .kanji: Text("\(index.kanji.count) kanjis de tes manuels \(level)")
-        case .lessons:
+        case .lessons, .lists:
             // Les leçons de ses manuels ; sans manuel à ce niveau, les fiches de l'app. « Faite » : le rond plein de la liste.
             let own = items.filter { $0.book != nil }, counted = own.isEmpty ? items : own
             let done = counted.filter { library.status($0, grammar) == .done }.count
