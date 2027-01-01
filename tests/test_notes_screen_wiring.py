@@ -31,6 +31,8 @@ class NotesScreenWiringTests(unittest.TestCase):
         # Une barre de navigation d'iOS perd ses boutons dans la fenêtre de l'app (vu au simulateur en E3).
         for name in ("NotesView", "NoteSettingsView", "NoteNotifications", "NoteGroupsView"):
             source = (APP / f"Notes/{name}.swift").read_text(encoding="utf-8")
+            # Le texte d'une note s'ouvre au-dessus de tout, hors de cette fenêtre : sa barre garde ses boutons (vu le 01/01/2027).
+            source = source.replace(".appSheet(item: $editing, size: .compact)", "", 1)
             for lost in (".toolbar", ".searchable", "NavigationStack", ".appSheet(", ".systemSheet("):
                 self.assertNotIn(lost, source, name)
         notes = (APP / "Notes/NotesView.swift").read_text(encoding="utf-8")

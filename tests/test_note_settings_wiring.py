@@ -30,6 +30,17 @@ class NoteSettingsWiringTests(unittest.TestCase):
             self.assertIn(f'Label("{action}"', notes)
         self.assertIn("model.refreshNotesToReview()", notes)
 
+    def test_text_edited_from_the_home_keeps_the_drawing(self):
+        """La liste n'a pas les dessins : `save` sur une de ses notes les effacerait. La fenêtre ne se ferme qu'une fois le
+        texte écrit : le livre ouvert entre-temps chargerait l'ancien, puis l'écrirait par-dessus."""
+        notes = (APP / "Notes/NotesView.swift").read_text(encoding="utf-8")
+        sheet = (APP / "Notes/NoteTextSheet.swift").read_text(encoding="utf-8")
+        self.assertIn(".appSheet(item: $editing, size: .compact)", notes)
+        self.assertNotIn("database.save(", notes + sheet)
+        self.assertIn("try $0.editNote(id: id, body: text)", sheet)
+        self.assertIn(".appDismissDisabled(saving || text != note.body)", sheet)
+        self.assertIn("await onSaved()\n                    dismiss()", sheet)
+
 
 if __name__ == "__main__":
     unittest.main()

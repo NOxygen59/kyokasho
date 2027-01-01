@@ -719,6 +719,12 @@ extension AppDatabase {
         try writer.write { db in try comment.save(db) }
     }
 
+    /// Change le texte seul, sur la note relue en base : la liste de l'accueil n'a pas les dessins, `save` les effacerait.
+    /// Rien si la note a disparu, ou si `editing` refuse le texte.
+    public func editNote(id: String, body: String) throws {
+        try writer.write { db in try PageComment.fetchOne(db, key: id)?.editing(body: body)?.update(db) }
+    }
+
     public func deleteComment(id: String) throws {
         try writer.write { db in _ = try PageComment.deleteOne(db, key: id) }
     }

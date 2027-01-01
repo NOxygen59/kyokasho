@@ -102,21 +102,16 @@ private struct MenuWindow<Content: View>: View {
     }
 
     private func list<C: View>(_ rows: C, depth: Int) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) { rows }.frame(minWidth: 220, maxWidth: 420, alignment: .leading).padding(.vertical, Atelier.corner(6))
-        }
-        .modifier(StillWhenShort())
+        let lines = VStack(alignment: .leading, spacing: 0) { rows }.frame(minWidth: 220, maxWidth: 420, alignment: .leading).padding(.vertical, Atelier.corner(6))
+        // Sous `ignoresSafeArea`, une `ScrollView` ne répond pas dans ses 24 premiers points (la bande de l'heure) : la moitié de
+        // la première ligne était sourde (vu le 01/01/2027). Une liste qui tient à l'écran s'en passe.
+        return ViewThatFits(in: .vertical) { lines; ScrollView { lines } }
         .buttonStyle(MenuRowStyle(closer: closer)).toggleStyle(MenuToggleStyle(closer: closer)).labelStyle(MenuLabelStyle())
         .foregroundStyle(Atelier.textPrimary).font(Atelier.font(16))
         .environment(\.menuDepth, depth)
         .layerPanel(radius: Atelier.corner(14))
         .accessibilityElement(children: .contain).accessibilityAddTraits(.isModal)
     }
-}
-
-/// Une liste qui tient à l'écran ne rebondit pas sous le doigt.
-private struct StillWhenShort: ViewModifier {
-    func body(content: Content) -> some View { if #available(iOS 16.4, *) { content.scrollBounceBehavior(.basedOnSize) } else { content } }
 }
 
 // MARK: - Lignes

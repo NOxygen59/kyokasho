@@ -12,7 +12,7 @@ import SwiftUI
 /// note ouvre son livre à sa page et fait clignoter son ancre.
 ///
 /// Étape E3 (DEC-T4-09 A) : appui long sur une note → « Ranger… » (`NoteSettingsView`) ou archiver ; glisser vers la
-/// gauche → archiver / désarchiver ; « Choisir » → sélection multiple, puis échéance, priorité, classeur, étiquette ou
+/// gauche → archiver / désarchiver ; « Modifier le texte » sans ouvrir le livre (demande du 01/01/2027) ; « Choisir » → sélection multiple, puis échéance, priorité, classeur, étiquette ou
 /// archive pour toutes les notes choisies d'un coup (`AppDatabase.apply`, tout ou rien).
 ///
 /// Calcul pur testé : `NoteListing`. Lecture en base hors du fil principal, sans les dessins (`organizedNotes`).
@@ -32,6 +32,7 @@ struct NotesView: View {
     /// Volet ouvert dans la fenêtre : à droite de la liste, ou par-dessus si la place manque.
     private enum Pane: Equatable { case settings(noteId: String), due, reminders, groups, filters }
     @State private var pane: Pane?
+    @State private var editing: OrganizedNote?
     /// Lecture la plus récente : l'accueil change derrière la fenêtre, une lecture plus ancienne ne l'emporte jamais.
     @State private var reloadSerial = 0
     @State private var chosenDue = NoteSettingsView.defaultDue()
@@ -144,6 +145,13 @@ struct NotesView: View {
         // Volet fermé ou fenêtre fermée : pastille de l'accueil et rappels programmés à jour.
         .onChange(of: pane) { _ in model.refreshNotesToReview() }
         .onDisappear { model.refreshNotesToReview() }
+        .appSheet(item: $editing, size: .compact) { item in
+            NoteTextSheet(note: item.note) {
+                // Les rappels portent le texte de la note.
+                model.refreshNotesToReview()
+                await reload()
+            }
+        }
     }
 
     private static let paneWidth: CGFloat = 360
@@ -254,6 +262,7 @@ struct NotesView: View {
             Button { open(item.note) } label: { row(item) }
                 .buttonStyle(.plain)
                 .appContextMenu {
+                    Button { editing = item } label: { Label("Modifier le texte", systemImage: "square.and.pencil") }
                     Button { pane = .settings(noteId: item.id) } label: { Label("Ranger…", systemImage: "slider.horizontal.3") }
                     archiveButton([item.id], archived: item.organization.archived)
                 }
