@@ -88,29 +88,85 @@ private struct MenuWindow<Content: View>: View {
     var body: some View {
         ZStack {
             Color.clear.contentShape(Rectangle()).onTapGesture { closer?() }.accessibilityLabel("Fermer le menu").accessibilityAddTraits(.isButton)
-            if isLit { Path { $0.addRect(CGRect(x: -2000, y: -2000, width: 6000, height: 6000)); $0.addRect(anchor) }.fill(Atelier.scrim.opacity(0.5), style: FillStyle(eoFill: true)).allowsHitTesting(false) }
-            AnchoredLayout(anchor: anchor) { list(content, depth: 0) }
+            if isLit {
+                Path {
+                    $0.addRect(CGRect(x: -2000, y: -2000, width: 6000, height: 6000))
+                    $0.addPath(RoundedRectangle(cornerRadius: MenuShape.radius, style: .continuous).path(in: Lift.frame(anchor, amount: reduceMotion ? 0 : 1).insetBy(dx: -8, dy: -8)))
+                }
+                .fill(Atelier.scrim.opacity(0.5), style: FillStyle(eoFill: true)).allowsHitTesting(false)
+            }
+            AnchoredLayout(anchor: isLit ? anchor.insetBy(dx: 0, dy: -8) : anchor) { list(content, depth: 0).modifier(MenuArrival(anchor: anchor)) }
             ForEach(Array(levels.open.enumerated()), id: \.element.id) { index, sub in
-                AnchoredLayout(anchor: sub.anchor, isBeside: true) { list(sub.content, depth: index + 1) }
+                AnchoredLayout(anchor: sub.anchor, isBeside: true) { list(sub.content, depth: index + 1).modifier(MenuArrival(anchor: sub.anchor)) }
             }
             Button("") { closer?() }.keyboardShortcut(.cancelAction).opacity(0).allowsHitTesting(false).accessibilityHidden(true)
         }
         .ignoresSafeArea()
         .opacity(isVisible ? 1 : 0)
-        .onAppear { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.1)) { isVisible = true } }
+        .onAppear { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { isVisible = true } }
         .environment(\.menuLevels, levels).environment(\.openMenus, Set(levels.open.map(\.id)))
     }
 
     private func list<C: View>(_ rows: C, depth: Int) -> some View {
-        let lines = VStack(alignment: .leading, spacing: 0) { rows }.frame(minWidth: 220, maxWidth: 420, alignment: .leading).padding(.vertical, Atelier.corner(6))
+        let lines = VStack(alignment: .leading, spacing: 0) { rows }.frame(minWidth: 220, maxWidth: 420, alignment: .leading).padding(.vertical, 6)
         // Sous `ignoresSafeArea`, une `ScrollView` ne répond pas dans ses 24 premiers points (la bande de l'heure) : la moitié de
         // la première ligne était sourde (vu le 01/01/2027). Une liste qui tient à l'écran s'en passe.
         return ViewThatFits(in: .vertical) { lines; ScrollView { lines } }
         .buttonStyle(MenuRowStyle(closer: closer)).toggleStyle(MenuToggleStyle(closer: closer)).labelStyle(MenuLabelStyle())
         .foregroundStyle(Atelier.textPrimary).font(Atelier.font(16))
         .environment(\.menuDepth, depth)
-        .layerPanel(radius: Atelier.corner(14))
+        .layerPanel(radius: MenuShape.radius)
         .accessibilityElement(children: .contain).accessibilityAddTraits(.isModal)
+    }
+}
+
+// MARK: - Mouvements (maquette A, choisie le 01/01/2027)
+
+/// Arrondi des menus et de la vue éclairée, même dans un thème à angles droits : la maquette choisie est celle de Vermillon.
+@MainActor private enum MenuShape { static var radius: CGFloat { max(14, Atelier.corner(14)) } }
+
+/// La vue touchée s'enfonce pendant l'appui (-1), puis se soulève quand son menu s'ouvre (1). En points au plus : une ligne large ne sort pas de sa liste.
+private struct Lift: GeometryEffect {
+    var amount: CGFloat
+    var animatableData: CGFloat {
+        get { amount }
+        set { amount = newValue }
+    }
+
+    private static func scale(_ size: CGSize, _ amount: CGFloat) -> CGFloat { 1 + amount * min(0.03, 14 / max(size.width, size.height, 1)) }
+
+    func effectValue(size: CGSize) -> ProjectionTransform {
+        let scale = Self.scale(size, amount)
+        return ProjectionTransform(CGAffineTransform(translationX: size.width / 2, y: size.height / 2).scaledBy(x: scale, y: scale).translatedBy(x: -size.width / 2, y: -size.height / 2))
+    }
+
+    /// Place de la vue une fois soulevée : le voile s'ouvre à cet endroit.
+    static func frame(_ frame: CGRect, amount: CGFloat) -> CGRect {
+        let grown = scale(frame.size, amount) - 1
+        return frame.insetBy(dx: -frame.width * grown / 2, dy: -frame.height * grown / 2)
+    }
+}
+
+/// La liste sort de la vue qui l'ouvre, avec un petit rebond.
+private struct MenuArrival: ViewModifier {
+    let anchor: CGRect
+    @State private var origin = UnitPoint.top
+    @State private var isHere = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content.scaleEffect(isHere || reduceMotion ? 1 : 0.72, anchor: origin)
+            .background {
+                GeometryReader { place in
+                    Color.clear.onAppear {
+                        let frame = place.frame(in: .global)
+                        // Milieu de ce que la liste et la vue ont en commun, ramené au bord le plus proche.
+                        let x = (max(frame.minX, anchor.minX) + min(frame.maxX, anchor.maxX)) / 2, y = (max(frame.minY, anchor.minY) + min(frame.maxY, anchor.maxY)) / 2
+                        origin = UnitPoint(x: min(1, max(0, (x - frame.minX) / max(1, frame.width))), y: min(1, max(0, (y - frame.minY) / max(1, frame.height))))
+                        withAnimation(.spring(response: 0.34, dampingFraction: 0.7)) { isHere = true }
+                    }
+                }
+            }
     }
 }
 
@@ -136,7 +192,13 @@ private struct MenuRowStyle: PrimitiveButtonStyle {
             configuration.label.multilineTextAlignment(.leading).lineLimit(3)
                 .padding(.horizontal, 16).padding(.vertical, 8).frame(maxWidth: .infinity, minHeight: 46, alignment: .leading)
                 .foregroundStyle(isOpen ? Atelier.canvas : isDestructive ? Color.red : Atelier.textPrimary)
-                .background(isOpen ? Atelier.textPrimary : configuration.isPressed || isHovered ? Atelier.surfaceHigh : Color.clear)
+                .background {
+                    RoundedRectangle(cornerRadius: MenuShape.radius - 5, style: .continuous)
+                        .fill(isOpen ? Atelier.textPrimary : configuration.isPressed || isHovered ? Atelier.surfaceHigh : Color.clear)
+                        // Marquée dès le toucher, effacée en douceur.
+                        .animation(configuration.isPressed || isOpen ? nil : .easeOut(duration: 0.25), value: configuration.isPressed)
+                        .padding(.horizontal, 6).padding(.vertical, 3)
+                }
                 .overlay(alignment: .top) { Rectangle().fill(Atelier.hairline).frame(height: 1).offset(y: -1) }
                 .contentShape(Rectangle()).opacity(isEnabled ? 1 : 0.4).onHover { isHovered = $0 }
         }
@@ -308,13 +370,21 @@ private final class SecondaryPress: UIGestureRecognizer {
 
 private struct LongPress: ViewModifier {
     let isEnabled: Bool
+    /// Son menu est ouvert : la vue reste soulevée.
+    var isLifted = false
     let action: () -> Void
     @State private var id = UUID()
     @State private var isHovered = false
+    @GestureState private var isPressed = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// L'enfoncement attend un peu : un toucher simple ou un défilement ne fait rien bouger.
+    private var motion: Animation { isLifted ? .spring(response: 0.34, dampingFraction: 0.6) : isPressed ? .easeInOut(duration: 0.3).delay(0.12) : .easeOut(duration: 0.2) }
 
     func body(content: Content) -> some View {
         content
-            .simultaneousGesture(LongPressGesture(minimumDuration: 0.42).onEnded { _ in
+            .modifier(Lift(amount: reduceMotion ? 0 : isLifted ? 1 : isPressed ? -1 : 0).animation(motion))
+            .simultaneousGesture(LongPressGesture(minimumDuration: 0.42).updating($isPressed) { isDown, isPressed, _ in isPressed = isDown }.onEnded { _ in
                 TouchCanceller.cancel()
                 UIImpactFeedbackGenerator(style: .medium).impactOccurred()
                 action()
@@ -332,7 +402,7 @@ private struct ContextMenu<Rows: View>: ViewModifier {
     @State private var isOpen = false
 
     func body(content: Content) -> some View {
-        content.modifier(LongPress(isEnabled: isEnabled) { isOpen = true })
+        content.modifier(LongPress(isEnabled: isEnabled, isLifted: isOpen) { isOpen = true })
             .modifier(LayerPresenter(isPresented: $isOpen, isAnchored: true) { MenuWindow(anchor: $0, isLit: true, content: rows) })
             .accessibilityAction(named: Text("Plus d'actions")) { if isEnabled { isOpen = true } }
     }
