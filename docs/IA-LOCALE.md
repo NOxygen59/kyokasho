@@ -269,3 +269,10 @@ MLX_METAL_LANGUAGE_VERSION=30 swift test --skip-build --filter DuoReaderTests
    `metal_device.cpp` à partir du nouveau `device.cpp` (branches Metal 3.0 + `reassociate`).
 2. mlx-swift-lm : rebaser `ipad-ios16`, refaire les 3 changements ci-dessus.
 3. Test Mac Metal 3.0 sur une vraie page, épingle, `.tipa`, essai iPad avec le journal de diagnostic.
+
+## Fiches du dictionnaire dans le chat libre (01/01/2027)
+
+Une question du chat libre qui nomme un mot ou une tournure part avec la fiche de l'app : au plus deux lectures courantes et le sens de chaque mot, ou la
+fiche de grammaire (`App/Settings/ChatCards.swift`). Essai sur Mac avec Qwen3.5-4B 4 bits, température 0, une réponse par question : sur sept lectures
+demandées, une juste sans fiches, six avec ; 一日 donne いちにち et ついたち au lieu de la première seule. Les mots d'une phrase entière n'ont pas de
+fiche : la réponse à « trouve la faute » y devenait fausse. Le chat d'un livre n'en reçoit pas non plus : au jugement à l'aveugle, il n'y gagnait rien.

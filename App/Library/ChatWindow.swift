@@ -131,7 +131,7 @@ struct ChatWindowLayer: ViewModifier {
                                  openBook: { window.documentId = $0.id }, listBeside: wide, database: model.database)
                         .id(document.id)
                 } else if window.general {
-                    QwenChatView(openBook: { window.documentId = $0.id }, listBeside: wide)
+                    QwenChatView(openBook: { window.documentId = $0.id }, listBeside: wide, dictionary: model.dictionary)
                 } else if wide {
                     Text("Choisis un chat à gauche, ou commence-en un nouveau.").foregroundStyle(.secondary)
                         .multilineTextAlignment(.center).padding()

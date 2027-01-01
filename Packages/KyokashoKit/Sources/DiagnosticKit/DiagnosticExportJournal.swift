@@ -69,7 +69,7 @@ struct DiagnosticExportJournal {
         "catalogue_taille_telechargement", "catalogue_temporaire_non_efface", "chat_conversations_ecriture",
         "chat_conversations_lecture", "chat_dossier", "chat_dossier_ecriture", "chat_dossiers_lecture",
         "chat_export", "chat_export_ecriture", "chat_export_nettoyage",
-        "chat_export_presentation", "chat_export_sans_fenetre", "chat_libre", "chat_livre", "chat_reponse",
+        "chat_export_presentation", "chat_export_sans_fenetre", "chat_fiches", "chat_libre", "chat_livre", "chat_reponse",
         "chat_reponse_vide", "chat_sans_lecture", "chat_suppression", "chat_suppression_ecriture",
         "chat_traduction_lecture", "copie_date_lecture", "copie_document_supprime_non_effacee",
         "copie_fiche_illisible", "copie_fiche_lecture", "copies_liste", "corbeille_restauration_relecture",
@@ -131,7 +131,7 @@ struct DiagnosticExportJournal {
         "operations_suivies", "tronquee", "memoire_inconnue", "limite", "avant", "apres", "seuil_ms", "omis", "omis_max_ms",
         "lots", "sorties_pp_limite_memoire", "sorties_pp_chien_de_garde", "sorties_fond_limite_memoire",
         "sorties_fond_chien_de_garde", "plantages", "gels", "ios_majeur", "ios_mineur", "mo",
-        "conversations", "corrigees", "coupee", "doutes", "en_boucle", "extraits", "fil_pages", "illisibles", "lues",
+        "conversations", "corrigees", "coupee", "doutes", "en_boucle", "extraits", "fiches", "fil_pages", "illisibles", "lues",
         "messages", "morceaux", "pages_demandees", "reflexion", "suspectes", "textes", "traductions", "livres", "temporaires", "recharge", "resultats",
     ]
 

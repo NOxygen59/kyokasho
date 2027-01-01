@@ -148,6 +148,8 @@ struct QwenChatView: View {
     var saveToNotes: ((String) -> Void)? = nil
     /// Base de l'app, pour suivre les pages citées après une modification des pages (#49, R4).
     var database: AppDatabase? = nil
+    /// Chat général : ses fiches accompagnent une question qui contient du japonais.
+    var dictionary: DictionaryModel? = nil
     @ObservedObject private var downloads = ModelDownloads.shared
     /// Copie unique des conversations, partagée avec les autres écrans de chat (PLAN-FENETRES-APP-001, E1).
     @ObservedObject private var library = ChatLibrary.shared
@@ -1177,7 +1179,11 @@ struct QwenChatView: View {
                     await chat.reset()
                     try Task.checkCancellation()
                     let earlier = messages.dropLast(2).map { (fromUser: $0.role == .user, text: $0.text) }
-                    cut = try await receive(chat.stream(prompt, context: GeneralChatPrompt.context(earlier)), into: index)
+                    let cards = await ChatCards.context(for: prompt, dictionary)
+                    try Task.checkCancellation()
+                    if cards != nil { counts.append(DiagnosticCount("fiches", 1)) }
+                    let context = [cards, GeneralChatPrompt.context(earlier)].compactMap { $0 }.joined(separator: "\n\n")
+                    cut = try await receive(chat.stream(prompt, context: context.isEmpty ? nil : context), into: index)
                     answered = !answerPart(messages[index].text).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 }
                 if ChatThinking.split(messages[index].text).thinking != nil {
