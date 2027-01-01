@@ -244,8 +244,8 @@ private struct StudyListView: View {
             ProgressView(value: Double(inReview.count), total: Double(max(1, marks.count))).tint(Atelier.Tint.japanese)
             FlowLayout {
                 Button("Apprendre les 5 suivants") { learn(Array(shown.lazy.filter { !inReview.contains($0.id) }.prefix(5).map(\.id))) }
-                    .buttonStyle(AtelierButtonStyle(tint: Atelier.Tint.japanese)).disabled(busy || inReview.count >= marks.count)
-                if Set(marks.map(\.level)).count > 1 {
+                    .buttonStyle(AtelierButtonStyle(tint: Atelier.Tint.japanese)).disabled(busy || !shown.contains { !inReview.contains($0.id) })
+                if list.level.isEmpty, Set(marks.map(\.level)).count > 1 {
                     StudyListPill(title: String(localized: "Ordre conseillé"), isOn: !isByLevel) { isByLevel = false }
                     StudyListPill(title: String(localized: "Par niveau"), isOn: isByLevel) { isByLevel = true }
                 }
@@ -266,7 +266,8 @@ private struct StudyListView: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Text(verbatim: mark.level).font(Atelier.font(13, weight: .bold)).foregroundStyle(Atelier.textSecondary)
+            // Une liste « N5 » dit déjà son niveau ; celui du vocabulaire (パチンコ, N1) y ferait croire à une erreur.
+            if list.level.isEmpty { Text(verbatim: mark.level).font(Atelier.font(13, weight: .bold)).foregroundStyle(Atelier.textSecondary) }
             let isAdded = inReview.contains(mark.id)
             StudyAddButton(isAdded: isAdded) { learn([mark.id]) }.disabled(busy || isAdded)
         }
@@ -287,7 +288,7 @@ private struct StudyListView: View {
     }
 
     private func check() async throws {
-        inReview = try await StudyWords.inReview(marks.map { ($0.id, $0.word, $0.reading, $0.isKanji) }, review.store)
+        inReview = try await StudyWords.inReview(marks.map { ($0.id, $0.word, $0.reading, $0.isKanji, $0.ownSense) }, review.store)
     }
 
     private func arrange() {

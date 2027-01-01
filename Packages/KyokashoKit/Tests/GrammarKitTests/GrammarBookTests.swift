@@ -121,7 +121,9 @@ final class GrammarBookTests: XCTestCase {
         func named(_ run: String) -> [String] { GrammarBook.shared.named(in: run).map(\.title) }
         XCTAssertTrue(named("わけだ").contains { $0.contains("わけだ") }, "\(named("わけだ"))")
         XCTAssertTrue(named("〜てはじめて").contains("〜てはじめて"))
-        XCTAssertFalse(named("昨日食べたとき").contains("〜とき"), "trop courte pour être cherchée dans une phrase")
+        XCTAssertEqual(named("昨日食べたとき"), [])
+        XCTAssertEqual(named("素晴らしい"), [], "らしい n'y est pas une tournure")
+        XCTAssertEqual(named("おいしそうだ"), [])
         XCTAssertEqual(named("東京"), [])
     }
 }

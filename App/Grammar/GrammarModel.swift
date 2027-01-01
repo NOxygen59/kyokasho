@@ -40,6 +40,7 @@ final class GrammarModel: ObservableObject {
     @Published private(set) var flagged = Set(UserDefaults.standard.stringArray(forKey: GrammarModel.flaggedKey) ?? [])
     /// Gardées sur l'iPad : une réponse revue montre la même.
     @Published private(set) var translations: [String: String] = [:]
+    private var saving: Task<Void, Never>?
     private let translationsFile = KeptJSONFile<[String: String]>(url: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("Kyokasho/traductions-reponses.json"))
     @Published private(set) var translating: String?
@@ -278,6 +279,18 @@ final class GrammarModel: ObservableObject {
         translating = nil
     }
 
+    /// Hors écran, l'une après l'autre : la dernière écriture porte toujours tout.
+    private func saveTranslations() {
+        let all = translations, file = translationsFile, previous = saving
+        saving = Task.detached(priority: .utility) {
+            await previous?.value
+            do { try file.save(all) } catch {
+                // Gardée en mémoire : elle part avec la prochaine écriture réussie.
+                Diagnostics.failure("etude_traductions_ecriture", zone: .traduction, error: error, documentId: nil)
+            }
+        }
+    }
+
     /// `language` : celle de la phrase ; un manuel traduit ses exemples en anglais.
     func translate(_ sentence: String, from language: String = "ja") { translate([sentence], from: language) }
 
@@ -317,10 +330,7 @@ final class GrammarModel: ObservableObject {
                         return
                     }
                     translations[sentence] = answer
-                    do { try translationsFile.save(translations) } catch {
-                        // Gardée en mémoire : elle part avec la prochaine écriture réussie.
-                        Diagnostics.failure("etude_traductions_ecriture", zone: .traduction, error: error, documentId: nil)
-                    }
+                    saveTranslations()
                 } catch {
                     guard let self, !Task.isCancelled else { _ = journey.cancel("grammaire_traduction_arret"); return }
                     translating = nil

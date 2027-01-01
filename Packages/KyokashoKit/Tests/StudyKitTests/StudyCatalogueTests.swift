@@ -60,5 +60,6 @@ final class StudyCatalogueTests: XCTestCase {
         XCTAssertEqual(food[1].english, "pig intestine")
         XCTAssertEqual(try catalogue.entries(lists[0], [1]).map(\.french), ["blanc"])
         XCTAssertEqual(try catalogue.marks(lists[1]).map(\.level), ["", "N5"])
+        XCTAssertEqual(try catalogue.marks(lists[1]).map(\.ownSense), ["", "pig intestine"], "sa carte n'est pas celle du sens courant")
     }
 }

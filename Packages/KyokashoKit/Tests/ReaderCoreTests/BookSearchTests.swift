@@ -36,6 +36,9 @@ final class BookSearchTests: XCTestCase {
         let hits = long.hits(for: "消失点", limit: 2)
         XCTAssertEqual(hits.count, 2)
         XCTAssertTrue(hits.allSatisfy { $0.text.contains("消失点") && $0.text.count <= 700 })
+        let last = BookSearch([(6, String(repeating: "あ", count: 900) + "\n\n遮音")]).hits(for: "遮音", limit: 1).first?.text
+        XCTAssertEqual(last?.hasSuffix("\n\n遮音"), true, "le paragraphe d'avant ne chasse pas le mot")
+        XCTAssertEqual(last?.count, 700)
         XCTAssertEqual(hits.first { $0.page == 5 }?.text, "短い。\n\n消失点は目の高さ。\n\n次。")
     }
 }

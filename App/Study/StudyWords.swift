@@ -185,7 +185,7 @@ final class StudyWords: ObservableObject {
     func addCards(_ entries: [StudyCatalogue.Entry], _ app: AppModel, _ review: ReviewModel) async throws {
         let journey = DiagnosticJourney(.cartes, "etude_cartes")
         do {
-            var byPage: [Place: [[String: String]]] = [:]
+            var byPage: [Place: [[String: String]]] = [:], own: [StudyCard] = []
             let kanjiIds = Self.kanjiDictionaries(app.dictionary), database = app.dictionary.database
             for entry in entries {
                 if entry.isKanji, let character = entry.word.first {
@@ -195,8 +195,19 @@ final class StudyWords: ObservableObject {
                                                                                   meaning: entry.meaning, sentence: "", source: ""))
                 } else {
                     let (place, fields) = await card(entry.word, Word(reading: entry.reading, meaning: entry.meaning), isOwnSense: entry.hasOwnSense || !entry.isWord, app)
-                    byPage[place, default: []].append(fields)
+                    guard entry.hasOwnSense else { byPage[place, default: []].append(fields); continue }
+                    guard let deckId = review.defaultDeckId, let templateId = review.defaultTemplate?.id else {
+                        throw NSError(domain: "Kyokasho.Cartes", code: 1,
+                                      userInfo: [NSLocalizedDescriptionKey: String(localized: "Choisis un paquet et un modèle dans les réglages des cartes.")])
+                    }
+                    own.append(StudyCard(deckId: deckId, templateId: templateId, key: Self.key(entry.word, entry.reading, ownSense: entry.english), fields: fields,
+                                         tags: ["kyokasho", "lexique"], sourceDocumentId: place.book, sourcePage: place.page))
                 }
+            }
+            if !own.isEmpty {
+                let cards = own, store = review.store
+                _ = try await Task.detached(priority: .userInitiated) { try store.addMissing(cards) }.value
+                review.refresh()
             }
             for (place, fields) in byPage { _ = try await review.addPageCards(fields, documentId: place.book, page: place.page) }
             _ = journey.succeed("etude_cartes")
@@ -206,17 +217,21 @@ final class StudyWords: ObservableObject {
         }
     }
 
+    /// Un sens propre à une liste a sa carte : 白 « intestin de porc grillé » n'est pas la carte de « blanc ».
+    nonisolated private static func key(_ word: String, _ reading: String, ownSense: String) -> String { StudyCard.key(expression: word, reading: reading) + "|" + ownSense }
+
     /// Ceux qui ont déjà leur carte.
-    nonisolated static func inReview(_ words: [(id: Int, word: String, reading: String, isKanji: Bool)], _ store: ReviewStore) async throws -> Set<Int> {
+    nonisolated static func inReview(_ words: [(id: Int, word: String, reading: String, isKanji: Bool, ownSense: String)], _ store: ReviewStore) async throws -> Set<Int> {
         try await Task.detached(priority: .userInitiated) {
             let keys = try store.allKeys()
             // Les lectures d'un kanji changent d'un dictionnaire à l'autre : sa carte se reconnaît à ses katakana ou à ses points, qu'un mot n'a pas.
             let kanji = Set(keys.compactMap { key -> String? in
-                let parts = key.split(separator: "|", maxSplits: 1, omittingEmptySubsequences: false)
+                let parts = key.split(separator: "|", omittingEmptySubsequences: false)
                 guard parts.count == 2, parts[0].count == 1, parts[1].unicodeScalars.contains(where: { (0x30A1...0x30FB).contains($0.value) || $0 == "." }) else { return nil }
                 return String(parts[0])
             })
             return Set(words.filter { item in
+                if !item.ownSense.isEmpty { return keys.contains(Self.key(item.word, item.reading, ownSense: item.ownSense)) }
                 if item.isKanji {
                     // 峠 n'a que « とうげ » : sa carte ressemble à celle du mot.
                     return kanji.contains(item.word) || keys.contains(StudyCard.key(expression: item.word, reading: item.reading))

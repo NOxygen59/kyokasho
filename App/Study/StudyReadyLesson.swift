@@ -218,7 +218,7 @@ private struct StudyReadyLesson: StudyPage {
     }
 
     private func check() async {
-        do { inReview = try await StudyWords.inReview(lesson.words.map { ($0.id, $0.word, $0.reading, false) }, review.store) } catch {
+        do { inReview = try await StudyWords.inReview(lesson.words.map { ($0.id, $0.word, $0.reading, false, "") }, review.store) } catch {
             self.error = String(localized: "Liste illisible : \(error.localizedDescription)")
         }
     }
@@ -268,9 +268,10 @@ private struct StudyReadyLesson: StudyPage {
         }
     }
 
-    /// Une phrase à trou se traduit remplie ; sinon, la question et ses réponses.
+    /// Une phrase à trou se traduit remplie ; sinon, la question et ses réponses. « [___]に入る言葉は » : le trou est dans le texte, pas dans la question.
     private func toTranslate(_ question: StudyCatalogue.Lesson.Question) -> [String] {
-        let asked = question.asked.text, filled = asked.replacingOccurrences(of: "[_＿]{2,}", with: question.choices[question.answer].text, options: .regularExpression)
+        let asked = question.asked.text, isInText = lesson.lines.contains { $0.japanese.text.range(of: "[_＿]{2,}", options: .regularExpression) != nil }
+        let filled = isInText ? asked : asked.replacingOccurrences(of: "[_＿]{2,}", with: question.choices[question.answer].text, options: .regularExpression)
         return (filled == asked ? [asked] + question.choices.map(\.text) : [filled]).filter { $0.contains(where: JapaneseText.isJapanese) }
     }
 }

@@ -13,6 +13,7 @@ import UIKit
 /// « Décharger », ses réglages, ses dernières tâches. Qwen3.5 : conversation (`QwenChatView`).
 struct AIModelDetailView: View {
     let spec: ModelSpec
+    @EnvironmentObject private var model: AppModel
     @AppStorage(OwnerMode.unlockedKey) private var ownerUnlocked = false
     @ObservedObject private var downloads = ModelDownloads.shared
     @State private var status: AIModelStatus?
@@ -80,7 +81,7 @@ struct AIModelDetailView: View {
             usageLocation
             if ownerUnlocked, chats {
                 Section {
-                    NavigationLink { QwenChatView(preferredModel: spec) } label: { Label("Discuter avec l'IA", systemImage: "bubble.left.and.bubble.right") }
+                    NavigationLink { QwenChatView(preferredModel: spec, dictionary: model.dictionary) } label: { Label("Discuter avec l'IA", systemImage: "bubble.left.and.bubble.right") }
                         .disabled(!installed)
                 } footer: {
                     Text("Choisis le modèle dans le chat. Il se charge à l'ouverture et se décharge en quittant la conversation.")

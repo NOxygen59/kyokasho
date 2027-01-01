@@ -72,18 +72,13 @@ public struct GrammarBook: Sendable {
 
     public func point(_ id: String) -> GrammarPoint? { byId[id] }
 
-    /// Points nommés dans une question (« わけだ et はずだ »), dont aucune phrase ne se sert. `run` : un morceau de japonais ; une forme de deux
-    /// signes, trop courante, doit être tout le morceau.
+    /// Points nommés dans une question (« わけだ et はずだ »). `run` : un morceau de japonais, qui doit être la tournure entière : らしい n'est pas
+    /// dans 素晴らしい.
     public func named(in run: String) -> [GrammarPoint] {
         let run = run.filter { $0 != "〜" && $0 != "～" }
-        var found: [(point: GrammarPoint, form: String)] = []
-        for point in points {
-            // « 〜そう (apparence) » : la précision entre parenthèses ne s'écrit pas dans une question.
-            let forms = point.title.prefix { $0 != " " }.split(separator: "・").map { form in form.filter { $0 != "〜" } }
-            let named = forms.filter { $0 == run && $0.count > 1 || $0.count > 2 && run.contains($0) }
-            if let form = named.max(by: { $0.count < $1.count }) { found.append((point, form)) }
-        }
-        return found.filter { one in !found.contains { $0.form != one.form && $0.form.contains(one.form) } }.map { $0.point }
+        guard run.count > 1 else { return [] }
+        // « 〜そう (apparence) » : la précision entre parenthèses ne s'écrit pas dans une question.
+        return points.filter { $0.title.prefix { $0 != " " }.split(separator: "・").contains { $0.filter { $0 != "〜" } == run } }
     }
 
     /// Points trouvés dans un texte de page, dans l'ordre de lecture ; une phrase ne donne un point qu'une fois.

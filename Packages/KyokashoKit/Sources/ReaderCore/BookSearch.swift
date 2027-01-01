@@ -100,7 +100,7 @@ public struct BookSearch: Sendable {
             return String(text[start...].prefix(length))
         }
         while text.count < length, next < blocks.count { text += "\n\n" + blocks[next].text; next += 1 }
-        if text.count < length, best > 0 { text = blocks[best - 1].text.suffix(length - text.count) + "\n\n" + text }
+        if text.count < length, best > 0 { text = blocks[best - 1].text.suffix(max(0, length - text.count - 2)) + "\n\n" + text }
         return String(text.prefix(length))
     }
 }

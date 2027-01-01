@@ -19,6 +19,8 @@ public struct StudyCatalogue: Sendable {
     public struct Mark: Identifiable, Hashable, Sendable {
         public let id: Int
         public let word: String, reading: String, level: String, isKanji: Bool
+        /// Le sens anglais propre à cette liste (白, un plat), vide pour le sens courant.
+        public let ownSense: String
     }
 
     public struct Entry: Identifiable, Hashable, Sendable {
@@ -98,8 +100,11 @@ public struct StudyCatalogue: Sendable {
 
     public func marks(_ list: List) throws -> [Mark] {
         try queue.read { db in
-            try Row.fetchAll(db, sql: "SELECT ordre, type, ecriture, lecture, niveau FROM affichage WHERE liste = ? ORDER BY ordre", arguments: [list.id])
-                .map { Mark(id: $0["ordre"], word: $0["ecriture"], reading: $0["lecture"] ?? "", level: $0["niveau"] ?? "", isKanji: $0["type"] == "kanji") }
+            try Row.fetchAll(db, sql: """
+                SELECT a.ordre, a.type, a.ecriture, a.lecture, a.niveau, e.en FROM affichage a JOIN elements e ON e.liste = a.liste AND e.ordre = a.ordre
+                WHERE a.liste = ? ORDER BY a.ordre
+                """, arguments: [list.id])
+                .map { Mark(id: $0["ordre"], word: $0["ecriture"], reading: $0["lecture"] ?? "", level: $0["niveau"] ?? "", isKanji: $0["type"] == "kanji", ownSense: $0["en"] ?? "") }
         }
     }
 
