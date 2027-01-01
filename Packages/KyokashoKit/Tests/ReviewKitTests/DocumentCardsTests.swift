@@ -60,12 +60,15 @@ final class DocumentCardsTests: XCTestCase {
 
     func testEditingAWordKeepsTheSenseOfItsList() throws {
         let store = try ReviewStore.inMemory()
-        var card = try add(store, "白|しろ|pig intestine", word: "白", reading: "しろ", document: "d", page: 1, at: 1)
+        var card = try add(store, "白|しろ|sens:pig intestine", word: "白", reading: "しろ", document: "d", page: 1, at: 1)
         card.fields["Lecture"] = "シロ"
         card = try store.saveEdited(card)
-        XCTAssertEqual(card.key, "白|シロ|pig intestine")
+        XCTAssertEqual(card.key, "白|シロ|sens:pig intestine")
+        card.fields["Mot"] = ""
+        card = try store.saveEdited(card)
+        card.fields["Mot"] = "白"
         card.fields["Lecture"] = "しろ"
-        XCTAssertEqual(try store.saveEdited(card).key, "白|しろ|pig intestine", "jamais la clé de « blanc »")
+        XCTAssertEqual(try store.saveEdited(card).key, "白|しろ|sens:pig intestine", "jamais la clé de « blanc »")
         // Une barre tapée dans la lecture n'est pas un sens de liste.
         var typed = try add(store, "図|ず", word: "図", reading: "ず", document: "d", page: 1, at: 1)
         typed.fields["Lecture"] = "ず|と"

@@ -165,6 +165,12 @@ public struct StudyCard: Codable, Identifiable, Hashable, Sendable, FetchableRec
 
     public static func key(expression: String, reading: String) -> String { expression + "|" + reading }
 
+    /// Le sens propre à une liste a sa carte : 白 « intestin de porc grillé » n'est pas la carte de « blanc ».
+    public static func key(expression: String, reading: String, ownSense: String) -> String { key(expression: expression, reading: reading) + senseMark + ownSense }
+    private static let senseMark = "|sens:"
+    /// La fin de la clé qui porte ce sens, vide pour une carte ordinaire.
+    var senseSuffix: String { key.range(of: Self.senseMark).map { String(key[$0.lowerBound...]) } ?? "" }
+
     /// Clé d'une carte modifiée à la main : celle des champs « Mot » et « Lecture » (texte sans HTML), comme à la
     /// création ; `nil` si le mot est vide (gabarit sans champ « Mot » : la clé ne change pas).
     public static func editedKey(fields: [String: String]) -> String? {

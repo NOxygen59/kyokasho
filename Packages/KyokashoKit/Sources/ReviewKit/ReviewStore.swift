@@ -302,9 +302,7 @@ public final class ReviewStore: @unchecked Sendable {
             // (lecture en kana), pas forcément du texte du champ ; corriger le sens ne doit jamais la changer.
             let stored = try StudyCard.fetchOne(db, key: c.id)
             let before = stored.flatMap { StudyCard.editedKey(fields: $0.fields) }
-            // « 白|しろ|pig intestine » : le sens propre à une liste reste dans la clé.
-            let sense = before.flatMap { c.key.hasPrefix($0 + "|") ? String(c.key.dropFirst($0.count)) : nil } ?? ""
-            if let plain = StudyCard.editedKey(fields: c.fields), plain != before, case let key = plain + sense, key != c.key {
+            if let plain = StudyCard.editedKey(fields: c.fields), plain != before, case let key = plain + c.senseSuffix, key != c.key {
                 let other = try StudyCard.filter(Column("key") == key).fetchOne(db)
                 if let other, other.id != c.id { throw EditError.duplicate }
                 c.key = key
