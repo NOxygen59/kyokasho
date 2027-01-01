@@ -71,6 +71,7 @@ struct ExamQuestionView: StudyPage {
                     .textSelection(.enabled).fixedSize(horizontal: false, vertical: true).padding(.top, 20)
                 if !question.isTranslated, !question.sentence.translation.isEmpty { note(question.sentence.translation) }
                 note("\(question.sentence.title) · \(question.sentence.meaning)")
+                AnswerTranslation(texts: [question.sentence.ja]).padding(.top, 14)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

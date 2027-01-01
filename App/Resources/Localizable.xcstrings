@@ -1,6 +1,34 @@
 {
   "sourceLanguage": "fr",
   "strings": {
+    "Touche un mot pour son sens. La traduction du texte arrive après les questions.": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Touche un mot pour son sens. La traduction du texte arrive après les questions." } },
+        "en": { "stringUnit": { "state": "translated", "value": "Tap a word for its meaning. The translation of the text comes after the questions." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "点按单词查看意思。全文翻译在答题后显示。" } }
+      }
+    },
+    "Le texte en français": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Le texte en français" } },
+        "en": { "stringUnit": { "state": "translated", "value": "The text in French" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "法文全文" } }
+      }
+    },
+    "Traduit par l'IA de l'iPad : elle peut se tromper.": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Traduit par l'IA de l'iPad : elle peut se tromper." } },
+        "en": { "stringUnit": { "state": "translated", "value": "Translated by the iPad's AI: it can be wrong." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "由 iPad 的 AI 翻译，可能有误。" } }
+      }
+    },
+    "Replié": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Replié" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Folded" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "已收起" } }
+      }
+    },
     "touche une phrase pour son français": {
       "localizations": {
         "fr": { "stringUnit": { "state": "translated", "value": "touche une phrase pour son français" } },
@@ -27,13 +55,6 @@
         "fr": { "stringUnit": { "state": "translated", "value": "Le texte en anglais" } },
         "en": { "stringUnit": { "state": "translated", "value": "The text in English" } },
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "英文全文" } }
-      }
-    },
-    "Pas de français pour cette leçon. Touche un mot pour son sens. Le texte en anglais arrive après les questions.": {
-      "localizations": {
-        "fr": { "stringUnit": { "state": "translated", "value": "Pas de français pour cette leçon. Touche un mot pour son sens. Le texte en anglais arrive après les questions." } },
-        "en": { "stringUnit": { "state": "translated", "value": "No French for this lesson. Tap a word for its meaning. The English text comes after the questions." } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "本课没有法语。点按单词查看意思。英文全文在答题后显示。" } }
       }
     },
     "Apprendre les %lld mots": {

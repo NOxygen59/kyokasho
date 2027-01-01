@@ -38,7 +38,10 @@ final class GrammarModel: ObservableObject {
     @Published private(set) var known = Set(UserDefaults.standard.stringArray(forKey: GrammarModel.knownKey) ?? [])
     /// Fiches que NOxygen59 juge fausses : plus cherchées dans les livres, plus de carte.
     @Published private(set) var flagged = Set(UserDefaults.standard.stringArray(forKey: GrammarModel.flaggedKey) ?? [])
+    /// Gardées sur l'iPad : une réponse revue montre la même.
     @Published private(set) var translations: [String: String] = [:]
+    private let translationsFile = KeptJSONFile<[String: String]>(url: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("Kyokasho/traductions-reponses.json"))
     @Published private(set) var translating: String?
     /// Pourquoi la dernière traduction demandée n'a rien donné, sous sa phrase seulement.
     @Published private(set) var translationNote: (sentence: String, text: String)?
@@ -55,6 +58,9 @@ final class GrammarModel: ObservableObject {
     }()
 
     private init() {
+        do { translations = try translationsFile.load() ?? [:] } catch {
+            Diagnostics.failure("etude_traductions_lecture", zone: .traduction, error: error, documentId: nil)
+        }
         if let error = GrammarBook.loadError { Diagnostics.failure("grammaire_fiches_lecture", zone: .dictionnaire, error: error, documentId: nil, once: true) }
     }
 
@@ -273,44 +279,58 @@ final class GrammarModel: ObservableObject {
     }
 
     /// `language` : celle de la phrase ; un manuel traduit ses exemples en anglais.
-    func translate(_ sentence: String, from language: String = "ja") {
+    func translate(_ sentence: String, from language: String = "ja") { translate([sentence], from: language) }
+
+    /// L'une après l'autre ; la première qui échoue arrête les suivantes.
+    func translate(_ sentences: [String], from language: String = "ja") {
+        guard let first = sentences.first else { return }
         stopTranslation()
         translationNote = nil
         let journey = DiagnosticJourney(.traduction, "grammaire_traduction")
         #if targetEnvironment(simulator)
         _ = journey.refuse("grammaire_traduction_simulateur")
-        translationNote = (sentence, String(localized: "Le simulateur ne peut pas exécuter l’IA locale. Essaie sur un appareil compatible."))
+        translationNote = (first, String(localized: "Le simulateur ne peut pas exécuter l’IA locale. Essaie sur un appareil compatible."))
         #else
         guard let translator = PageTranslator.current, let source = SpokenLanguage.find(language), let french = SpokenLanguage.find("fr") else {
             _ = journey.refuse("grammaire_traduction_modele", cause: .introuvable)
-            translationNote = (sentence, String(localized: "Aucun traducteur installé. Tu peux en télécharger un dans Réglages → IA et texte des pages."))
+            translationNote = (first, String(localized: "Aucun traducteur installé. Tu peux en télécharger un dans Réglages → IA et texte des pages."))
             return
         }
-        translating = sentence
+        translating = first
         let previous = translation
         translation = Task { [weak self] in
             // Le modèle encore pris par la demande arrêtée passerait pour occupé.
             await previous?.value
             let activity = ActivityCenter.shared.begin(.translation)
             defer { ActivityCenter.shared.end(activity) }
-            do {
-                let answer = try await translator.translate(sentence, from: source, into: french) { _ in }
-                try Task.checkCancellation()
-                guard let self else { return }
-                translating = nil
-                if let answer {
+            for sentence in sentences {
+                do {
+                    try Task.checkCancellation()
+                    self?.translating = sentence
+                    let answer = try await translator.translate(sentence, from: source, into: french) { _ in }
+                    try Task.checkCancellation()
+                    guard let self else { return }
+                    guard let answer else {
+                        translating = nil
+                        translationNote = (sentence, String(localized: "L’IA n’a pas su traduire ce texte."))
+                        _ = journey.refuse("grammaire_traduction_vide", cause: .donneesInvalides)
+                        return
+                    }
                     translations[sentence] = answer
-                    _ = journey.succeed("grammaire_traduction")
-                } else {
-                    translationNote = (sentence, String(localized: "L’IA n’a pas su traduire ce texte."))
-                    _ = journey.refuse("grammaire_traduction_vide", cause: .donneesInvalides)
+                    do { try translationsFile.save(translations) } catch {
+                        // Gardée en mémoire : elle part avec la prochaine écriture réussie.
+                        Diagnostics.failure("etude_traductions_ecriture", zone: .traduction, error: error, documentId: nil)
+                    }
+                } catch {
+                    guard let self, !Task.isCancelled else { _ = journey.cancel("grammaire_traduction_arret"); return }
+                    translating = nil
+                    translationNote = (sentence, error.localizedDescription)
+                    _ = journey.fail("grammaire_traduction", error)
+                    return
                 }
-            } catch {
-                guard let self, !Task.isCancelled else { _ = journey.cancel("grammaire_traduction_arret"); return }
-                translating = nil
-                translationNote = (sentence, error.localizedDescription)
-                _ = journey.fail("grammaire_traduction", error)
             }
+            self?.translating = nil
+            _ = journey.succeed("grammaire_traduction")
         }
         #endif
     }

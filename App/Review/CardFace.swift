@@ -135,7 +135,7 @@ struct CardFace: View {
                 // Le mot vient d'être montré avec sa lecture ; un kanji seul en a plusieurs, la phrase dit laquelle.
                 phrase(26, hidesMark: sentence.mark?.count != 1)
             }
-            if let translation = text("Traduction") { Text(verbatim: translation).font(Atelier.font(16)).foregroundStyle(Atelier.textSecondary).multilineTextAlignment(.center) }
+            if let translation = text("Traduction") { Text(verbatim: translation).font(Atelier.font(16)).foregroundStyle(Atelier.textSecondary).multilineTextAlignment(.center) } else if !sentence.text.isEmpty { AnswerTranslation(texts: [sentence.text]) }
         }
     }
 

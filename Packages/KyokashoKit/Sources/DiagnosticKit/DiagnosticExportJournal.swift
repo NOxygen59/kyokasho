@@ -81,7 +81,7 @@ struct DiagnosticExportJournal {
         "grammaire_officielle_lecture", "grammaire_fiches_lecture", "grammaire_carte", "grammaire_livres", "grammaire_page", "grammaire_phrase", "grammaire_traduction", "grammaire_traduction_arret",
         "grammaire_traduction_modele", "grammaire_traduction_simulateur", "grammaire_traduction_vide",
         "etude_livre", "etude_livre_lecture", "etude_ouverture", "etude_lecon", "etude_livre_retrait", "etude_deplacement", "etude_suivi_lecture", "etude_suivi_ecriture", "etude_choix_ecriture",
-        "garder_fichier", "export_partage", "etude_examens_lecture", "etude_examen", "etude_examen_ecriture", "etude_examen_remise", "etude_mots", "etude_cartes", "etude_export", "etude_import", "etude_base_fournie", "etude_temporaire_non_efface",
+        "garder_fichier", "export_partage", "etude_examens_lecture", "etude_examen", "etude_examen_ecriture", "etude_examen_remise", "etude_traductions_lecture", "etude_traductions_ecriture", "etude_mots", "etude_cartes", "etude_export", "etude_import", "etude_base_fournie", "etude_temporaire_non_efface",
         "cahier_ouverture", "cahier_livre_lecture", "cahier_page_lecture",
         "dictionnaire_liste_lecture", "dictionnaire_mots_lecture", "dictionnaire_ordre_langue_non_enregistre",
         "dictionnaire_ordre_non_enregistre", "dictionnaire_profils_illisibles",

@@ -6,6 +6,7 @@ import OCRKit
 import ReaderCore
 import StudyKit
 import SwiftUI
+import YomitanKit
 
 /// Une liste de leçons toutes faites, puis la leçon touchée.
 struct StudyReadyLessons: View {
@@ -125,12 +126,12 @@ private struct StudyReadyLesson: StudyPage {
                     if !lesson.models.isEmpty { section(String(localized: "Phrases modèles")) { ForEach(lesson.models.indices, id: \.self) { model(lesson.models[$0]) } } }
                     if !lesson.words.isEmpty { section(String(localized: "Mots")) { words } }
                     if !lesson.questions.isEmpty { section(String(localized: "Questions")) { questions } }
-                    // Le texte anglais contient souvent les réponses.
-                    if !lesson.english.isEmpty, answers.count == lesson.questions.count {
-                        section(String(localized: "Le texte en anglais")) {
-                            text(lesson.english)
-                            OnDeviceTranslation(source: lesson.english, from: "en", label: String(localized: "En français"))
+                    // Une traduction contient souvent les réponses : pas avant la dernière.
+                    if answers.count == lesson.questions.count {
+                        if !lesson.lines.isEmpty, !hasLineFrench, lesson.french.isEmpty {
+                            section(String(localized: "Le texte en français")) { AnswerTranslation(texts: lesson.lines.map(\.japanese.text).filter { $0.contains(where: JapaneseText.isJapanese) }) }
                         }
+                        if !lesson.english.isEmpty { section(String(localized: "Le texte en anglais")) { text(lesson.english) } }
                     }
                 }
                 .padding(.bottom, 32).frame(maxWidth: 820, alignment: .leading).frame(maxWidth: .infinity)
@@ -154,7 +155,7 @@ private struct StudyReadyLesson: StudyPage {
         if hasLineFrench {
             VStack(alignment: .leading, spacing: 4) { ForEach(lesson.lines.indices, id: \.self, content: line) }
         } else {
-            if lesson.french.isEmpty { note(String(localized: "Pas de français pour cette leçon. Touche un mot pour son sens. Le texte en anglais arrive après les questions.")).padding(.bottom, 10) }
+            if lesson.french.isEmpty { note(String(localized: "Touche un mot pour son sens. La traduction du texte arrive après les questions.")).padding(.bottom, 10) }
             FuriganaTextView(page: OCRPage(engine: "", lines: lesson.lines.map { line in
                 OCRLine(text: line.japanese.text, box: NormBox(x: 0, y: 0, w: 1, h: 1), charBoxes: [], measuredCharBoxes: false, vertical: false, confidence: 1)
             }, durationMs: 0), formatted: false, fontSize: 22, readings: !hasFurigana ? lesson.lines.map { _ in [] } : lesson.lines.contains { !$0.japanese.rubies.isEmpty } ? lesson.lines.map(\.japanese.rubies) : nil) { event in
@@ -259,10 +260,17 @@ private struct StudyReadyLesson: StudyPage {
             ForEach(question.choices.indices, id: \.self) { choice in
                 StudyChoice(index: choice, answer: question.answer, chosen: answers[index], isRevealed: isRevealed) { answers[index] = choice } label: { ruby(question.choices[choice], size: 19) }
             }
-            if isRevealed, !question.explanation.isEmpty {
-                note(question.explanation)
-                OnDeviceTranslation(source: question.explanation, from: "en", label: String(localized: "En français"))
+            if isRevealed {
+                if !question.explanation.isEmpty { note(question.explanation) }
+                let texts = toTranslate(question)
+                if !texts.isEmpty { AnswerTranslation(texts: texts) }
             }
         }
+    }
+
+    /// Une phrase à trou se traduit remplie ; sinon, la question et ses réponses.
+    private func toTranslate(_ question: StudyCatalogue.Lesson.Question) -> [String] {
+        let asked = question.asked.text, filled = asked.replacingOccurrences(of: "[_＿]{2,}", with: question.choices[question.answer].text, options: .regularExpression)
+        return (filled == asked ? [asked] + question.choices.map(\.text) : [filled]).filter { $0.contains(where: JapaneseText.isJapanese) }
     }
 }

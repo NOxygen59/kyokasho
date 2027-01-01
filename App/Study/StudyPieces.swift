@@ -202,6 +202,64 @@ struct OnDeviceTranslation: StudyPage {
     }
 }
 
+/// « Traduire » d'une réponse, comme dans la fiche d'un mot : replié, et l'ouvrir ne lance rien (demande de NOxygen59, 01/01/2027). À ne poser
+/// qu'avec une réponse montrée. `texts` : plusieurs morceaux se lisent l'un sous l'autre, chacun avec son français.
+struct AnswerTranslation: StudyPage {
+    let texts: [String]
+    @ObservedObject private var grammar = GrammarModel.shared
+    @State private var isOpen = false
+
+    private var missing: [String] { texts.filter { grammar.translations[$0] == nil } }
+    private var isBusy: Bool { grammar.translating.map(texts.contains) ?? false }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Button { isOpen.toggle() } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "character.bubble")
+                    Text("Traduire")
+                    Spacer(minLength: 0)
+                    if !isOpen, isBusy { ProgressView().controlSize(.small) }
+                    Image(systemName: "chevron.down").font(Atelier.font(13, weight: .semibold)).rotationEffect(.degrees(isOpen ? 180 : 0))
+                }
+                .font(Atelier.font(15, weight: .semibold)).foregroundStyle(Atelier.Tint.ai).frame(minHeight: 44).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).accessibilityValue(isOpen ? Text("Ouvert") : Text("Replié"))
+            if isOpen { opened.padding(.bottom, 10) }
+        }
+        .padding(.horizontal, 14).frame(maxWidth: .infinity, alignment: .leading)
+        .background(Atelier.Tint.ai.opacity(0.08), in: RoundedRectangle(cornerRadius: Atelier.corner(12), style: .continuous))
+    }
+
+    private var opened: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ForEach(Array(texts.enumerated()), id: \.offset) { _, value in
+                if let french = grammar.translations[value] {
+                    VStack(alignment: .leading, spacing: 4) {
+                        // Un seul morceau : son japonais est juste au-dessus.
+                        if texts.count > 1 { Text(verbatim: value).font(.custom("HiraMinProN-W3", size: 16)).foregroundStyle(Atelier.textSecondary) }
+                        Text(verbatim: french).font(Atelier.font(17)).foregroundStyle(Atelier.textPrimary).textSelection(.enabled)
+                    }
+                    .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            if let failure = grammar.translationNote, texts.contains(failure.sentence) { Text(verbatim: failure.text).menuNote() }
+            HStack(spacing: 10) {
+                if isBusy {
+                    ProgressView().controlSize(.small)
+                    Button { grammar.stopTranslation() } label: { MenuPill { Text("Arrêter") } }
+                } else if missing.isEmpty {
+                    Button { grammar.translate(texts) } label: { MenuPill { Image(systemName: "arrow.clockwise").accessibilityLabel("Refaire") } }
+                    Text("Traduit par l'IA de l'iPad : elle peut se tromper.").menuNote()
+                } else {
+                    Button { grammar.translate(missing) } label: { MenuPill { missing.count == texts.count ? Text("Traduire") : Text("Continuer") } }
+                }
+            }
+            .buttonStyle(.plain)
+        }
+    }
+}
+
 /// La fiche d'un mot touché dans une phrase.
 struct StudyLookup: View {
     struct Word: Identifiable {

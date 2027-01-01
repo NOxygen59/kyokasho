@@ -269,6 +269,7 @@ struct ExamResultView: StudyPage {
                 if let chosen = attempt.answers[index] { Label(question.choices[chosen], systemImage: "xmark").foregroundStyle(Atelier.Tint.japanese) } else { Text("sans réponse").foregroundStyle(Atelier.textSecondary) }
             }
             .font(.custom("HiraMinProN-W6", size: 17))
+            AnswerTranslation(texts: [sentence.ja])
             HStack(spacing: 18) {
                 if let item { link(String(localized: "Leçon \(item.title)")) { library.go(to: .item(item.id), fresh: true) } }
                 else if let entry { link(String(localized: "Mot \(entry.word)")) { library.go(to: .word(entry.base), fresh: true) } }
