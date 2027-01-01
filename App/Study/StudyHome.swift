@@ -11,6 +11,8 @@ struct StudyHome: View {
     @Binding var level: String
     let onReview: (_ grammarOnly: Bool) -> Void, onClose: () -> Void, onSearch: () -> Void
     let onLearn: (StudyCourse) -> Void
+    /// Une autre liste se choisit : la séance qui se préparait pour l'ancienne est abandonnée.
+    let onChoose: () -> Void
 
     @EnvironmentObject private var review: ReviewModel
     @ObservedObject private var library = StudyLibrary.shared
@@ -97,7 +99,7 @@ struct StudyHome: View {
                 Text(verbatim: course.door.sign).font(.custom("HiraMinProN-W6", size: 58)).foregroundStyle(Atelier.Tint.japanese).accessibilityHidden(true)
                 Text(verbatim: course.door.title).font(Atelier.display(28)).foregroundStyle(Atelier.textPrimary).lineLimit(1).minimumScaleFactor(0.7)
             }
-            Button { changing = course.door } label: {
+            Button { onChoose(); changing = course.door } label: {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(verbatim: course.name).font(Atelier.font(18, weight: .semibold)).foregroundStyle(Atelier.textPrimary).lineLimit(2).multilineTextAlignment(.leading)
                     Label("Changer de liste", systemImage: "chevron.down").font(Atelier.font(15, weight: .semibold)).foregroundStyle(Atelier.Tint.japanese)

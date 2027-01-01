@@ -103,7 +103,7 @@ struct StudyView: View {
     private var study: some View {
         Group {
             if let session { StudySessionView(session: session) { closeSession() }.id(session.id) } else if library.room == .home {
-                StudyHome(level: $level, onReview: onReview, onClose: { dismiss() }, onSearch: { library.path = []; library.room = .lessons; opensSearch = true }, onLearn: { learn($0) })
+                StudyHome(level: $level, onReview: onReview, onClose: { dismiss() }, onSearch: { library.path = []; library.room = .lessons; opensSearch = true }, onLearn: { learn($0) }, onChoose: abandon)
             } else {
                 VStack(alignment: .leading, spacing: 12) {
                     header
@@ -488,8 +488,9 @@ struct StudyView: View {
             let text = search
             var entries = try await Task.detached(priority: .userInitiated) { try catalogue.search(text) }.value
             guard !Task.isCancelled, let shown = found, shown.key == key else { return }
-            let known = Set(shown.words + shown.kanji.map(String.init)), lessons = Set(shown.lessons.map { StudyPlace.item($0.id) })
-            entries.removeAll { known.contains($0.word) || lessons.contains(courses.place($0)) }
+            // Seulement ce qui est déjà montré : あの « euh » n'est pas le あの de ses manuels.
+            let bases = Set(shown.words), characters = Set(shown.kanji.map(String.init)), lessons = Set(shown.lessons.map { StudyPlace.item($0.id) })
+            entries.removeAll { $0.isKanji ? characters.contains($0.word) : $0.isWord && !$0.hasOwnSense && bases.contains($0.word) || lessons.contains(courses.place($0)) }
             let french = try await words.french(entries, dictionary)
             for index in entries.indices { if let better = french[entries[index].id] { entries[index].french = better } }
             if !Task.isCancelled { found?.listed = entries }
