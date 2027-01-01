@@ -60,7 +60,8 @@ class ChatLibraryWiringTests(unittest.TestCase):
         self.assertIn("selectedChat.start(history: [],", VIEW)
         general = function("send")
         general = general[general.index("// L'IA repart des messages affichés"):]
-        steps = ["await chat.reset()", "messages.dropLast(2)", "chat.stream(prompt, context: GeneralChatPrompt.context(earlier))"]
+        steps = ["await chat.reset()", "messages.dropLast(2)", "ChatCards.context(for: prompt, dictionary)",
+                 "let context = [cards, GeneralChatPrompt.context(earlier)]", "chat.stream(prompt, context: context.isEmpty ? nil : context)"]
         self.assertEqual(sorted(steps, key=general.index), steps)
         self.assertIn("selectedChat.glossary = general ? [] : DomainLexicon.shared.glossary", VIEW)
 
