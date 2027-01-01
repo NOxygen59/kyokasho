@@ -205,9 +205,10 @@ FACADE_HEAD = [
     "#if targetEnvironment(simulator)",
     'throw OCRError.engineFailed("L\'IA locale ne fonctionne pas au simulateur.")',
     "#else",
-    "try await VLMModelFactory.shared.loadContainer(",
-    "from: LocalOnly(), using: TransformersTokenizerLoader(),",
-    "configuration: ModelConfiguration(directory: directory, extraEOSTokens: extraEOSTokens))",
+    # Chat et traduction : chargés par `TextModel`, sans la partie image (essai MLX du 01/01/2027).
+    "let configuration = ModelConfiguration(directory: directory, extraEOSTokens: extraEOSTokens)",
+    "if TextModel.reads(directory) { return try await TextModel.load(configuration) }",
+    "return try await VLMModelFactory.shared.loadContainer(from: LocalOnly(), using: TransformersTokenizerLoader(), configuration: configuration)",
     "#endif",
     "}",
     "},",

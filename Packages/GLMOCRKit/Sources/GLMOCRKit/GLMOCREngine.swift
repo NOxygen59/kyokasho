@@ -151,10 +151,10 @@ final class GLMModel: Sendable {
                 // Même limite que `gpu` ci-dessous : une erreur affichée plutôt qu'un arrêt de l'app.
                 throw OCRError.engineFailed("L'IA locale ne fonctionne pas au simulateur.")
                 #else
-                try await VLMModelFactory.shared.loadContainer(
-                    from: LocalOnly(), using: TransformersTokenizerLoader(),
-                    // Fin de réponse GLM : <|endoftext|> (59246) et <|user|> (59253), cf. `eos_token_id` du modèle.
-                    configuration: ModelConfiguration(directory: directory, extraEOSTokens: extraEOSTokens))
+                // Fin de réponse GLM : <|endoftext|> (59246) et <|user|> (59253), cf. `eos_token_id` du modèle.
+                let configuration = ModelConfiguration(directory: directory, extraEOSTokens: extraEOSTokens)
+                if TextModel.reads(directory) { return try await TextModel.load(configuration) }
+                return try await VLMModelFactory.shared.loadContainer(from: LocalOnly(), using: TransformersTokenizerLoader(), configuration: configuration)
                 #endif
             }
         },

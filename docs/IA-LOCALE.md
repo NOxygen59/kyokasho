@@ -96,6 +96,17 @@ contrôle (mémoire `ios16-backport-rules`). Chaque correctif est listé dans `I
   analyse réutilisent `ovisocr2-<page>.md`). Pistes restantes, **avec** risque de qualité : Ovis en 4 bits (≈ ×1,6
   attendu), cache clé-valeur quantifié, GLM-OCR par groupes de lignes (B7). Mesure : `testProfileRealPage`.
 
+**Essai du 01/01/2027** (Mac M2 Pro, `MLX_METAL_LANGUAGE_VERSION=30`, Qwen3.5-4B et Hy-MT3 7B, 4 bits) :
+
+- Notre fork (0.32.3 / 3.32.3) écrit aussi vite que l'officiel 0.33.1 / 3.33.0 : ≈ 60 jetons/s des deux côtés. Pas de montée de version.
+- **`TextModel`** charge le chat et la traduction sans la partie image (Qwen3.5 : −0,65 Go) et en `float16` : question de 1 900 jetons lue en
+  3,5 s au lieu de 4,8 s (Hy-MT3, 2 800 jetons : 10 à 12 s au lieu de 14 s). Écriture inchangée. L'écart au calcul en 32 bits est 20 à 60 fois
+  plus petit qu'en `bfloat16`. Les lecteurs d'images gardent leur format.
+- Les noyaux Metal se compilent au premier calcul après une installation (22 s ici) : `TextModel` le fait pendant le chargement.
+- **Écarté** : MTP (`Qwen3.5-4B-MTP-4bit`, décodage spéculatif). 66 à 79 % des jetons devinés sont justes, mais aucun gain de vitesse, et le
+  pic monte de 1,3 Go sur une longue question. Blocs de lecture de 128 à 1 024 jetons : même vitesse, pic de 2,9 à 3,9 Go.
+- iPad : rien de mesuré.
+
 ## 3. Nos lecteurs (Packages/GLMOCRKit)
 
 - **`GLMModel`** (actor) : **un seul modèle MLX en mémoire**. `container(directory:extraEOSTokens:)` garde le chargé,
@@ -129,7 +140,7 @@ contrôle (mémoire `ios16-backport-rules`). Chaque correctif est listé dans `I
 | **OvisOCR2** (Qwen3.5, 0,9 B, 8 bits) | `ModelSpec.ovisocr2`, `OvisOCR2Reader` (consigne officielle de la carte HF, `enable_thinking: false`, 1600 px) | 1 Go | ancien lecteur, gardé jusqu'à la validation du kit sur l'iPad : page → Markdown | ≈ 22 s/page, pic GPU 2,1 Go, texte excellent |
 | **GLM-OCR** (0,9 B, 4 bits) | `ModelSpec.glmocr`, `GLMOCREngine` (ligne par ligne, détection PP-OCRv5) | 1,2 Go | relecture des lignes douteuses, 2e voix de l'analyse | ≈ 1 s/ligne |
 | **Kit de lecture** (OvisOCR3 + PaddleOCR-VL 1.8, 8 bits) | `ReadingKit`, `DuoReader`, `ModelSpec.duoModels` | 2,1 Go | **lecteur conseillé** ; Complet (`auto` dans le code) : les deux, Rapide : OvisOCR3 seul | 55 à 59 s/page (Mac) ; iPad non mesuré |
-| **Hy-MT3 7B** (4 bits, texte seul) | `ModelSpec.hymt3`, `PageTranslator`, `HunyuanText` | 4,2 Go | **traduction** la plus fiable : 39 fautes graves sur 8 pages contre 72 pour Qwen3.5 | 41 s/page, pic 4,7 Go ; iPad non mesuré |
+| **Hy-MT3 7B** (4 bits, texte seul) | `ModelSpec.hymt3`, `PageTranslator`, `TextModel` | 4,2 Go | **traduction** la plus fiable : 39 fautes graves sur 8 pages contre 72 pour Qwen3.5 | 41 s/page, pic 4,7 Go ; iPad non mesuré |
 | **Qwen3.5-4B** (4 bits) | `ModelSpec.qwen35chat4b`, `QwenChat` (MLX `qwen3_5`) | 3,06 Go | chat sur les pages lues par l'IA, et **traduction** légère (`PageTranslator`) ; chargement exclusif avec les autres IA | traduction 33 s/page, 4 Go ; iPad non mesuré |
 
 ### Traduire une page (PLAN-FIN-KITS-001)

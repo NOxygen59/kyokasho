@@ -109,6 +109,18 @@ class DiagnosticE5WiringTests(unittest.TestCase):
         l11 = "tests/test_diagnostic_e4_l11_wiring.py"
         old = git("show", f"{BASE}:{l11}").decode()
         new = (ROOT / l11).read_text(encoding="utf-8")
+        # Essai MLX (accord de NOxygen59 du 01/01/2027) : chat et traduction chargés par `TextModel`. Amendement fermé : ces lignes, une seule
+        # fois, à la place des trois de la base.
+        text_model = '''    # Chat et traduction : chargés par `TextModel`, sans la partie image (essai MLX du 01/01/2027).
+    "let configuration = ModelConfiguration(directory: directory, extraEOSTokens: extraEOSTokens)",
+    "if TextModel.reads(directory) { return try await TextModel.load(configuration) }",
+    "return try await VLMModelFactory.shared.loadContainer(from: LocalOnly(), using: TransformersTokenizerLoader(), configuration: configuration)",
+'''
+        self.assertEqual(new.count(text_model), 1)
+        new = new.replace(text_model, '''    "try await VLMModelFactory.shared.loadContainer(",
+    "from: LocalOnly(), using: TransformersTokenizerLoader(),",
+    "configuration: ModelConfiguration(directory: directory, extraEOSTokens: extraEOSTokens))",
+''')
         # PLAN-VOIX-001 (19/12/2026, revue Codex) : le chargement MLX passe sous la réservation commune avec la voix de
         # l'app ; seules ces trois lignes s'ajoutent à la façade attendue. Amendement fermé (revue Codex) : chaque bloc
         # doit être présent une seule fois, dans `FACADE_HEAD`, avant d'être retiré.

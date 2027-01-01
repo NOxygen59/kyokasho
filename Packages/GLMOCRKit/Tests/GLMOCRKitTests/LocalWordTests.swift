@@ -31,6 +31,21 @@ final class LocalWordTests: XCTestCase {
         XCTAssertEqual(PageTranslator.pick(ModelSpec.qwen35chat4b.id) { $0.id == ModelSpec.hymt3.id }, .hymt3)
     }
 
+    func testOnlyTextModelsSkipTheImageLoader() {
+        let root = URL(fileURLWithPath: "/modeles")
+        for id in [ModelSpec.qwen35chat4b.id, ModelSpec.hymt3.id, "local-essai"] { XCTAssertTrue(TextModel.reads(root.appendingPathComponent(id)), id) }
+        for id in [ModelSpec.ovisocr2.id, ModelSpec.glmocr.id] { XCTAssertFalse(TextModel.reads(root.appendingPathComponent(id)), id) }
+    }
+
+    func testInstalledPageTranslator() async throws {
+        guard let root = ProcessInfo.processInfo.environment["KYOKASHO_MODELS"] else { throw XCTSkip("Modèles locaux requis") }
+        let translator = PageTranslator(store: ModelStore(root: URL(fileURLWithPath: root)), model: .hymt3)
+        let french = try await translator.translate(markdown: "# 天気\n\n今日は雨が降っています。")
+        await translator.unload()
+        XCTAssertTrue(french.hasPrefix("# "), french)
+        XCTAssertTrue(french.lowercased().contains("pleut"), french)
+    }
+
     func testInstalledWordTranslator() async throws {
         guard let root = ProcessInfo.processInfo.environment["KYOKASHO_MODELS"] else { throw XCTSkip("Modèles locaux requis") }
         let translator = PageTranslator(store: ModelStore(root: URL(fileURLWithPath: root)), model: .qwen35chat4b)

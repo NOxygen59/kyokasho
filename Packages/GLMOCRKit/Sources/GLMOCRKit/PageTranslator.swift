@@ -3,9 +3,7 @@
 
 import Foundation
 import MLX
-import MLXLLM
 import MLXLMCommon
-import MLXVLM
 import OCRKit
 
 /// Traduit une page hors ligne avec le modèle choisi (PLAN-FIN-KITS-001). La mise en page reste entre les mains de
@@ -113,7 +111,6 @@ public struct PageTranslator: Sendable {
                 throw LocalAINotReady(errorDescription: String(localized: "Pas assez de mémoire libre pour \(model.title) (\(free / 1_048_576) Mo libres). Ferme les autres apps et réessaie.", bundle: .main))
             }
         }
-        if official { await HunyuanText.register() }
         return directory
     }
 
@@ -189,37 +186,6 @@ public struct PageTranslator: Sendable {
                 try Task.checkCancellation()
                 return result.generationTokenCount >= (parameters.maxTokens ?? .max) ? nil : result.output
             }
-        }
-    }
-}
-
-/// Hy-MT3 (texte seul) rendu lisible par le chargeur commun, qui est celui des modèles à image : architecture déjà portée
-/// par `MLXLLM`, et un préparateur sans image, puisque le modèle n'en livre pas.
-enum HunyuanText {
-    private static let modelType = "hunyuan_v1_dense", processor = "KyokashoTextProcessor"
-
-    /// À appeler avant de charger le modèle ; rappeler ne change rien.
-    static func register() async {
-        await VLMTypeRegistry.shared.registerModelType(modelType) { data in
-            HunyuanModel(try JSONDecoder().decode(HunyuanConfiguration.self, from: data))
-        }
-        await VLMProcessorTypeRegistry.shared.registerProcessorType(processor) { _, tokenizer in Processor(tokenizer: tokenizer) }
-        _ = resolver
-    }
-
-    private static let resolver: Void = VLMProcessorLoadingRegistry.shared.register(Resolver())
-
-    private struct Resolver: VLMProcessorLoadingResolver {
-        func fallbackProcessorConfiguration(for context: VLMProcessorLoadingContext) throws -> VLMProcessorConfiguration? {
-            context.modelType == HunyuanText.modelType ? VLMProcessorConfiguration(data: Data("{}".utf8), processorType: HunyuanText.processor) : nil
-        }
-    }
-
-    private struct Processor: UserInputProcessor {
-        let tokenizer: any Tokenizer
-        func prepare(input: UserInput) async throws -> LMInput {
-            LMInput(tokens: MLXArray(try tokenizer.applyChatTemplate(messages: DefaultMessageGenerator().generate(from: input),
-                                                                     tools: nil, additionalContext: input.additionalContext)))
         }
     }
 }
