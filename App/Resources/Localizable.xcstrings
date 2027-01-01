@@ -1,6 +1,27 @@
 {
   "sourceLanguage": "fr",
   "strings": {
+    "Listes": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Listes" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Lists" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "列表" } }
+      }
+    },
+    "Dans les listes": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Dans les listes" } },
+        "en": { "stringUnit": { "state": "translated", "value": "In the lists" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "列表中" } }
+      }
+    },
+    "Les mots de tes manuels se lisent encore. Réessaie dans un instant.": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Les mots de tes manuels se lisent encore. Réessaie dans un instant." } },
+        "en": { "stringUnit": { "state": "translated", "value": "The words of your textbooks are still loading. Try again in a moment." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "教材中的单词仍在读取，请稍后再试。" } }
+      }
+    },
     "**%lld** apprise sur %@": {
       "localizations": {
         "fr": { "stringUnit": { "state": "translated", "value": "**%lld** apprise sur %@" } },
@@ -41,13 +62,6 @@
         "fr": { "stringUnit": { "state": "translated", "value": "Choisis un mot à gauche." } },
         "en": { "stringUnit": { "state": "translated", "value": "Choose a word on the left." } },
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "请在左侧选择一个词。" } }
-      }
-    },
-    "Fiche de grammaire": {
-      "localizations": {
-        "fr": { "stringUnit": { "state": "translated", "value": "Fiche de grammaire" } },
-        "en": { "stringUnit": { "state": "translated", "value": "Grammar page" } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "语法页" } }
       }
     },
     "JLPT, par niveau": {

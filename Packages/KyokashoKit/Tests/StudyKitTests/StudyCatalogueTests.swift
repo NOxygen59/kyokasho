@@ -41,6 +41,16 @@ final class StudyCatalogueTests: XCTestCase {
         XCTAssertEqual(try catalogue().marks(of: []), [:])
     }
 
+    func testSearchGivesTheExactWordFirstAndNeverALesson() throws {
+        let catalogue = try catalogue()
+        XCTAssertEqual(try catalogue.search("カレー").map(\.word), ["カレー"])
+        XCTAssertEqual(try catalogue.search("blan").map(\.word), ["白"])
+        XCTAssertEqual(try catalogue.search("blanc").map(\.hasOwnSense), [false], "le sens courant, pas celui d'une seule liste")
+        XCTAssertEqual(try catalogue.search("lanc").map(\.word), [], "pas au milieu d'un mot français")
+        XCTAssertEqual(try catalogue.search("どこ").map(\.word), [])
+        XCTAssertEqual(try catalogue.search("%").map(\.word), [])
+    }
+
     func testALessonKeepsItsReadingsAndItsFrench() throws {
         let text = StudyCatalogue.RubyText("{教室|きょうしつ}で{学|まな}ぶ。")
         XCTAssertEqual(text.text, "教室で学ぶ。")

@@ -100,7 +100,6 @@ struct StudyWordView: StudyPage {
                 add(review.keys.contains(words.key(base, in: review.keys)), isPossible: known != nil) { _ = try await words.addCards([base], from: nil, app, review) }
             }
             if entry?.isWord != false { link(String(localized: "Fiche complète du dictionnaire")) { looking = .init(text: base) } }
-            else if let point = GrammarBook.shared.named(in: base).first { link(String(localized: "Fiche de grammaire")) { library.go(to: .point(point.id)) } }
         }
         .padding(.top, 22)
     }
@@ -171,11 +170,11 @@ struct StudyWordView: StudyPage {
     }
 
     private func check(_ entry: StudyCatalogue.Entry) async {
-        do { isAdded = try await StudyKeys.all(review.store).contains(entry.mark) } catch { self.error = String(localized: "Liste illisible : \(error.localizedDescription)") }
+        do { isAdded = StudyCourses.shared.state(entry.mark, try await StudyCards.read(review.store)) != .new } catch { self.error = String(localized: "Liste illisible : \(error.localizedDescription)") }
     }
 
     private func add(_ entry: StudyCatalogue.Entry) -> some View {
-        add(isAdded, isPossible: true) {
+        add(isAdded, isPossible: !entry.meaning.isEmpty) {
             try await words.addCards([entry], app, review)
             await check(entry)
         }

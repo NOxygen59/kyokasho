@@ -4,6 +4,7 @@
 import DictionaryKit
 import Foundation
 import GrammarKit
+import ReaderCore
 import ReviewKit
 import StudyKit
 
@@ -74,8 +75,8 @@ struct StudyCourse: Identifiable, Hashable {
     }
 
     /// La fiche d'un mot de ses manuels existe déjà, avec ses leçons ; celle d'une liste montre le sens de la liste.
-    func place(_ entry: StudyCatalogue.Entry) -> StudyPlace {
-        guard case .manuals = source else { return .listed(entry) }
+    @MainActor func place(_ entry: StudyCatalogue.Entry) -> StudyPlace {
+        guard case .manuals = source else { return StudyCourses.shared.place(entry) }
         return entry.isKanji ? entry.word.first.map(StudyPlace.kanji) ?? .listed(entry) : .word(entry.word)
     }
 }
@@ -84,6 +85,8 @@ struct StudyCourse: Identifiable, Hashable {
 struct StudyTally: Equatable, Sendable {
     var learned = 0, started = 0
     var isEmpty: Bool { learned + started == 0 }
+
+    init(_ states: [StudyCards.State] = []) { for state in states { learned += state == .learned ? 1 : 0; started += state == .started ? 1 : 0 } }
 }
 
 /// Retrouve la carte d'un élément d'une liste, d'où que la carte vienne.
@@ -127,15 +130,7 @@ struct StudyCards: Sendable {
 
     func state(_ mark: StudyCatalogue.Mark) -> State { learned.contains(mark) ? .learned : all.contains(mark) ? .started : .new }
 
-    func tally(_ marks: [StudyCatalogue.Mark]) -> StudyTally {
-        marks.reduce(into: StudyTally()) { tally, mark in
-            switch state(mark) {
-            case .learned: tally.learned += 1
-            case .started: tally.started += 1
-            case .new: break
-            }
-        }
-    }
+    func tally(_ marks: [StudyCatalogue.Mark]) -> StudyTally { StudyTally(marks.map(state)) }
 }
 
 /// Ce qu'on apprend en une fois. `isFree` : tout a déjà sa carte, on s'entraîne sans rien ajouter.
@@ -151,6 +146,10 @@ final class StudyCourses: ObservableObject {
     /// Livrées avec le paquet privé seulement : sans elles, il reste ses manuels.
     static let bundled = Bundle.main.url(forResource: "listes", withExtension: "sqlite")
     static let batch = 5
+    enum Failure: LocalizedError {
+        case stillReading
+        var errorDescription: String? { String(localized: "Les mots de tes manuels se lisent encore. Réessaie dans un instant.") }
+    }
 
     struct Family: Identifiable {
         let id: String, name: String, courses: [StudyCourse]
@@ -164,6 +163,8 @@ final class StudyCourses: ObservableObject {
     @Published private(set) var added = 0
     private var lists: [StudyCatalogue.List] = []
     private var turn = 0
+    /// Ce que l'app sait déjà expliquer, par tournure ; `nil` : plusieurs sens, elle ne devine pas.
+    private var lessons: (revision: UUID, byTitle: [String: StudyItem?])?
 
     func open() async {
         guard catalogue == nil, let url = Self.bundled else { return }
@@ -178,7 +179,7 @@ final class StudyCourses: ObservableObject {
     }
 
     /// Les leçons toutes faites, à côté de celles de ses manuels.
-    var lessons: [StudyCatalogue.List] { lists.filter { $0.section == "lecons" } }
+    var readyLessons: [StudyCatalogue.List] { lists.filter { $0.section == "lecons" } }
 
     func families(_ door: StudyDoor) -> [Family] {
         var families = door.sections.compactMap { section, name -> Family? in
@@ -214,20 +215,59 @@ final class StudyCourses: ObservableObject {
         let turn = turn, store = review.store, catalogue = catalogue
         do {
             let cards = try await StudyCards.read(store)
-            let found = try await Task.detached(priority: .userInitiated) { try catalogue?.marks(of: cards.words).mapValues(cards.tally) ?? [:] }.value
+            let patterns = lists.filter { list in StudyDoor.grammar.sections.contains { $0.section == list.section } }
+            let (found, grammar) = try await Task.detached(priority: .userInitiated) {
+                (try catalogue?.marks(of: cards.words).mapValues(cards.tally) ?? [:], try patterns.map { ($0.id, try catalogue?.marks($0) ?? []) })
+            }.value
             // Un relevé plus récent est déjà parti.
             guard turn == self.turn else { return }
+            // Une tournure est aussi suivie par la carte de sa leçon.
+            let learned = Dictionary(uniqueKeysWithValues: grammar.map { id, marks in (id, StudyTally(marks.map { state($0, cards) })) })
             var tallies: [String: StudyTally] = [:]
             for door in StudyDoor.allCases {
                 for course in families(door).flatMap(\.courses) {
                     switch course.source {
-                    case .ready(let list): tallies["\(door.rawValue)/\(course.id)"] = found[list.id]
-                    case .manuals: tallies["\(door.rawValue)/\(course.id)"] = states(manualMarks(course), course, cards).values.reduce(into: StudyTally()) { $0.learned += $1 == .learned ? 1 : 0; $0.started += $1 == .started ? 1 : 0 }
+                    case .ready(let list): tallies["\(door.rawValue)/\(course.id)"] = learned[list.id] ?? found[list.id]
+                    case .manuals: tallies["\(door.rawValue)/\(course.id)"] = StudyTally(Array(states(manualMarks(course), course, cards).values))
                     }
                 }
             }
             self.tallies = tallies
         } catch { self.error = String(localized: "Progression illisible : \(error.localizedDescription)") }
+    }
+
+    // MARK: - Une tournure
+
+    /// Le tiret du milieu compte : つ〜つ (tour à tour) n'est pas つつ (tout en).
+    private static func naked(_ title: String) -> String {
+        title.replacingOccurrences(of: "〜", with: "～").replacingOccurrences(of: "~", with: "～").filter { !$0.isWhitespace }.trimmingCharacters(in: CharacterSet(charactersIn: "～"))
+    }
+
+    /// La leçon ou la fiche qui explique une tournure d'une liste : même fiche, même carte, même progression.
+    func lesson(_ word: String) -> StudyItem? {
+        let shelf = StudyLibrary.shared.shelf
+        if lessons?.revision != shelf.revision {
+            var byTitle: [String: StudyItem?] = [:]
+            for item in GrammarBook.levels.flatMap({ shelf.items[$0] ?? [] }) {
+                let titles = [item.title] + (item.explained.map { [String($0.title.prefix { $0 != " " })] } ?? [])
+                for title in Set(titles.flatMap { $0.split(whereSeparator: { "・/／".contains($0) }).map { Self.naked(String($0)) } }) {
+                    if let known = byTitle[title] { if known?.cardKey != item.cardKey { byTitle[title] = .some(nil) } } else { byTitle[title] = item }
+                }
+            }
+            lessons = (shelf.revision, byTitle)
+        }
+        let title = Self.naked(word)
+        // Un seul kana (と, が) a plusieurs emplois que son écriture ne distingue pas.
+        guard title.count > 1 || title.contains(where: Furigana.isKanji) else { return nil }
+        return lessons?.byTitle[title] ?? nil
+    }
+
+    func place(_ entry: StudyCatalogue.Entry) -> StudyPlace { entry.isGrammar ? lesson(entry.word).map { .item($0.id) } ?? .listed(entry) : .listed(entry) }
+
+    func state(_ mark: StudyCatalogue.Mark, _ cards: StudyCards) -> StudyCards.State {
+        let own = cards.state(mark)
+        guard mark.isGrammar, own != .learned, let key = lesson(mark.word)?.cardKey else { return own }
+        return cards.learned.keys.contains(key) ? .learned : cards.all.keys.contains(key) ? .started : own
     }
 
     // MARK: - Une liste
@@ -248,7 +288,7 @@ final class StudyCourses: ObservableObject {
 
     func states(_ marks: [StudyCatalogue.Mark], _ course: StudyCourse, _ cards: StudyCards) -> [Int: StudyCards.State] {
         Dictionary(uniqueKeysWithValues: marks.map { mark in
-            guard case .manuals = course.source, !mark.isKanji else { return (mark.id, cards.state(mark)) }
+            guard case .manuals = course.source, !mark.isKanji else { return (mark.id, state(mark, cards)) }
             // Une carte faite en kana avant l'arrivée d'un livre qui l'écrit en kanjis.
             let key = StudyWords.shared.key(mark.word, in: cards.all.keys)
             return (mark.id, cards.learned.keys.contains(key) ? .learned : cards.all.keys.contains(key) ? .started : .new)
@@ -259,7 +299,7 @@ final class StudyCourses: ObservableObject {
         let words = StudyWords.shared
         guard case .ready(let list) = course.source else {
             return marks.map { mark in
-                let meaning = mark.isKanji ? mark.word.first.flatMap { words.kanji[$0]?.meaning } : words.words[mark.word]?.meaning ?? StudyLibrary.shared.word(mark.word)?.meaning
+                let meaning = mark.isKanji ? mark.word.first.flatMap { words.kanji[$0]?.meaning } : words.words[mark.word]?.meaning
                 return .init(id: mark.id, word: mark.word, reading: mark.reading, french: meaning ?? "", level: mark.level, isKanji: mark.isKanji, isWord: !mark.isKanji)
             }
         }
@@ -267,18 +307,14 @@ final class StudyCourses: ObservableObject {
         let ids = marks.map(\.id)
         var found = try await Task.detached(priority: .userInitiated) { try catalogue.entries(list, ids) }.value
         let french = try await words.french(found, dictionary)
-        for index in found.indices {
-            if let better = french[found[index].id] { found[index].french = better } else if course.door == .grammar, found[index].french.isEmpty {
-                // La fiche de l'app est en français ; une tournure à plusieurs sens garde celui de la liste.
-                let points = GrammarBook.shared.named(in: found[index].word)
-                if points.count == 1 { found[index].french = points[0].meaning }
-            }
-        }
+        for index in found.indices { if let better = french[found[index].id] { found[index].french = better } }
         return found
     }
 
     /// Les cinq prochains sans carte ; quand il n'y en a plus, cinq au hasard parmi les siens. `nil` : rien à demander.
     func session(_ course: StudyCourse, among shown: [StudyCatalogue.Mark]? = nil, _ dictionary: DictionaryModel, _ review: ReviewModel) async throws -> StudySession? {
+        // Un mot dont la fiche n'est pas encore lue n'aurait pas de carte à la fin.
+        if case .manuals = course.source, StudyWords.shared.loaded.isEmpty { throw Failure.stillReading }
         var marks = shown ?? []
         if shown == nil { marks = try await self.marks(course) }
         let states = states(marks, course, try await StudyCards.read(review.store)), new = marks.filter { states[$0.id] == .new }
@@ -300,7 +336,15 @@ final class StudyCourses: ObservableObject {
         if case .manuals = course.source {
             _ = try await StudyWords.shared.addCards(entries.filter { !$0.isKanji }.map(\.word), from: nil, app, review)
             for character in entries.filter(\.isKanji).compactMap(\.word.first) { try await StudyWords.shared.addCard(character, app, review) }
-        } else { try await StudyWords.shared.addCards(entries, app, review) }
+        } else {
+            // Une tournure déjà expliquée par l'app prend la carte de sa leçon, avec ses phrases.
+            let library = StudyLibrary.shared
+            for item in entries.filter(\.isGrammar).compactMap({ lesson($0.word) }) {
+                let source = item.book.flatMap(library.book).map { app.source($0, page: library.sentences(item).first?.page ?? item.lesson?.page ?? -1) } ?? ""
+                try await GrammarModel.shared.addCard(item, source: source, app.dictionary, review)
+            }
+            try await StudyWords.shared.addCards(entries.filter { !$0.isGrammar || lesson($0.word) == nil }, app, review)
+        }
         cardAdded()
     }
 
@@ -309,5 +353,5 @@ final class StudyCourses: ObservableObject {
 }
 
 extension StudyCatalogue.Entry {
-    var mark: StudyCatalogue.Mark { .init(id: id, word: word, reading: reading, level: level, isKanji: isKanji, ownSense: hasOwnSense ? english : "") }
+    var mark: StudyCatalogue.Mark { .init(id: id, word: word, reading: reading, level: level, isKanji: isKanji, isGrammar: isGrammar, ownSense: hasOwnSense ? english : "") }
 }

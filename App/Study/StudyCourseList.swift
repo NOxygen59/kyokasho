@@ -24,6 +24,8 @@ struct StudyCourseList: View {
     @State private var states: [Int: StudyCards.State] = [:]
     @State private var entries: [Int: StudyCatalogue.Entry] = [:]
     @State private var asked: Set<Int> = []
+    /// Ce que `marks` et `entries` ont lu : les mots de ses manuels arrivent après l'ouverture.
+    @State private var read = ""
     /// `nil` : tous.
     @State private var only: StudyCards.State?
     @State private var order = Order.list
@@ -31,6 +33,7 @@ struct StudyCourseList: View {
     @State private var isLoading = true
     @State private var error: String?
 
+    private var isManual: Bool { if case .manuals = course.source { return true } else { return false } }
     private var isFiltered: Bool { only != nil || order != .list || isInBooks }
 
     var body: some View {
@@ -46,12 +49,12 @@ struct StudyCourseList: View {
             ScrollViewReader { scroll in
                 ScrollView {
                     LazyVStack(spacing: 0) {
-                        ForEach(Array(shown.enumerated()), id: \.element.id) { index, mark in row(mark).task(id: mark.id) { await load(from: index) } }
+                        ForEach(Array(shown.enumerated()), id: \.element.id) { index, mark in row(mark).task(id: "\(mark.id)|\(read)") { await load(from: index) } }
                     }
                     .padding(.horizontal, 10).padding(.vertical, 8)
                 }
                 .overlay { if isLoading { ProgressView() } else if shown.isEmpty, error == nil { Text("Aucune fiche ne correspond.").foregroundStyle(Atelier.textSecondary) } }
-                .task(id: "\(courses.added)|\(review.keys.count)|\(words.loaded)") {
+                .task(id: "\(courses.added)|\(review.keys.count)|\(words.loaded)|\(library.shelf.revision)") {
                     await open()
                     await begin(scroll)
                 }
@@ -120,7 +123,10 @@ struct StudyCourseList: View {
 
     private func open() async {
         do {
-            if marks.isEmpty { marks = try await courses.marks(course) }
+            if marks.isEmpty || isManual && read != words.loaded {
+                marks = try await courses.marks(course)
+                (entries, asked, read) = ([:], [], words.loaded)
+            }
             states = courses.states(marks, course, try await StudyCards.read(review.store))
             error = nil
         } catch is CancellationError { return } catch { self.error = String(localized: "Liste illisible : \(error.localizedDescription)") }
@@ -134,7 +140,8 @@ struct StudyCourseList: View {
         let mark = shown[index]
         await load(from: index)
         guard !Task.isCancelled, library.path.isEmpty, let entry = entries[mark.id] else { return }
-        library.go(to: course.place(entry), fresh: true)
+        // Montrée d'office, une leçon ne compte pas comme ouverte.
+        library.path = [course.place(entry)]
         if index > 0 { scroll.scrollTo(mark.id, anchor: .center) }
     }
 

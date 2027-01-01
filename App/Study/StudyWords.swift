@@ -202,13 +202,13 @@ final class StudyWords: ObservableObject {
                                                                                   meaning: entry.meaning, sentence: "", source: ""))
                 } else {
                     let (place, fields) = await card(entry.word, Word(reading: entry.reading, meaning: entry.meaning), isOwnSense: entry.hasOwnSense || !entry.isWord, app)
-                    guard entry.hasOwnSense else { byPage[place, default: []].append(fields); continue }
+                    guard entry.hasOwnSense || entry.isGrammar else { byPage[place, default: []].append(fields); continue }
                     guard let deckId = review.defaultDeckId, let templateId = review.defaultTemplate?.id else {
                         throw NSError(domain: "Kyokasho.Cartes", code: 1,
                                       userInfo: [NSLocalizedDescriptionKey: String(localized: "Choisis un paquet et un modèle dans les réglages des cartes.")])
                     }
-                    own.append(StudyCard(deckId: deckId, templateId: templateId, key: StudyCard.key(expression: entry.word, reading: entry.reading, ownSense: entry.english), fields: fields,
-                                         tags: ["kyokasho", "lexique"], sourceDocumentId: place.book, sourcePage: place.page))
+                    own.append(StudyCard(deckId: deckId, templateId: templateId, key: StudyCard.key(expression: entry.word, reading: entry.reading, ownSense: entry.hasOwnSense ? entry.english : ""), fields: fields,
+                                         tags: ["kyokasho", entry.isGrammar ? GrammarCard.tag : "lexique"], sourceDocumentId: place.book, sourcePage: place.page))
                 }
             }
             if !own.isEmpty {

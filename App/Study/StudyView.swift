@@ -66,6 +66,8 @@ struct StudyView: View {
             var answer = await Self.find(search, library.shelf, words.words, words.kanji)
             answer.key = key
             if !Task.isCancelled { found = answer }
+            // Les listes sont longues : cherchées seulement quand il s'arrête d'écrire.
+            await findListed(key)
         }
         .task(id: scenePhase) {
             // Même seuil que la lecture : ouvert puis refermé, Étudier ne fait pas un jour de série.
@@ -152,7 +154,7 @@ struct StudyView: View {
     private var readyLists: some View {
         ScrollView {
             VStack(spacing: 2) {
-                ForEach(courses.lessons) { item in
+                ForEach(courses.readyLessons) { item in
                     let isOn = item.id == ready?.id
                     Button { ready = item } label: {
                         VStack(alignment: .leading, spacing: 2) {
@@ -174,11 +176,14 @@ struct StudyView: View {
         guard !isPreparing else { return }
         isPreparing = true
         notice = nil
+        let room = library.room
         Task {
             do {
-                session = try await courses.session(course, among: marks, dictionary, review)
-                if session == nil { notice = String(localized: "Aucun sens à apprendre dans cette liste.") }
-            } catch { notice = String(localized: "Liste illisible : \(error.localizedDescription)") }
+                let prepared = try await courses.session(course, among: marks, dictionary, review)
+                // Parti voir autre chose entre-temps : la séance ne l'interrompt pas.
+                if library.room == room, library.screen == .study { session = prepared }
+                if prepared == nil { notice = String(localized: "Aucun sens à apprendre dans cette liste.") }
+            } catch { notice = error is StudyCourses.Failure ? error.localizedDescription : String(localized: "Liste illisible : \(error.localizedDescription)") }
             isPreparing = false
         }
     }
@@ -192,16 +197,16 @@ struct StudyView: View {
 
     private var header: some View {
         HStack(spacing: 14) {
-            StudyBackButton(title: String(localized: "Étudier")) { endSearch(); library.path = []; library.room = .home }
+            StudyBackButton(title: String(localized: "Étudier")) { endSearch(); ready = nil; library.path = []; library.room = .home }
             if let course {
                 Text(verbatim: course.name).font(Atelier.display(26)).foregroundStyle(Atelier.textPrimary).lineLimit(1).minimumScaleFactor(0.7)
                 Spacer(minLength: 0)
                 StudyProgressLine(course: course, tally: courses.tally(course)).frame(width: 300)
             } else {
                 Text("Leçons").font(Atelier.display(26)).foregroundStyle(Atelier.textPrimary)
-                if !courses.lessons.isEmpty {
+                if !courses.readyLessons.isEmpty {
                     StudyListPill(title: String(localized: "Mes manuels"), isOn: ready == nil) { ready = nil }
-                    StudyListPill(title: String(localized: "Leçons prêtes"), isOn: ready != nil) { endSearch(); ready = courses.lessons.first }
+                    StudyListPill(title: String(localized: "Leçons prêtes"), isOn: ready != nil) { endSearch(); ready = courses.readyLessons.first }
                 }
                 Spacer(minLength: 0)
                 if ready == nil { searchField }
@@ -410,12 +415,25 @@ struct StudyView: View {
         /// Recherche à laquelle ceci répond.
         var key = ""
         var lessons: [StudyItem] = [], words: [String] = [], kanji: [Character] = []
+        /// Ce que seules les listes toutes faites ont ; `nil` : pas encore cherché.
+        var listed: [StudyCatalogue.Entry]?
     }
 
     @ViewBuilder private var results: some View {
+        let lists = StudyDoor.allCases.flatMap { courses.families($0).flatMap(\.courses) }.filter { $0.name.range(of: search, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
+        if !lists.isEmpty {
+            title(String(localized: "Listes"))
+            ForEach(lists.prefix(8), id: \.self) { course in
+                Button { endSearch(); courses.choose(course); library.path = []; library.room = .course(course.door) } label: {
+                    HStack { Text(verbatim: course.name).font(Atelier.font(16, weight: .semibold)).foregroundStyle(Atelier.textPrimary).multilineTextAlignment(.leading); Spacer(minLength: 4); Image(systemName: "chevron.right").foregroundStyle(Atelier.textTertiary) }
+                        .padding(.horizontal, 8).frame(minHeight: 50).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
         if let found {
             // « Rien » ne se dit que du texte affiché, pas de celui d'avant.
-            if found.key == searchKey, found.lessons.isEmpty, found.words.isEmpty, found.kanji.isEmpty { hint(String(localized: "Rien ne correspond.")) }
+            if found.key == searchKey, found.lessons.isEmpty, found.words.isEmpty, found.kanji.isEmpty, found.listed?.isEmpty == true, lists.isEmpty { hint(String(localized: "Rien ne correspond.")) }
             if !found.lessons.isEmpty { title(String(localized: "Leçons")); ForEach(found.lessons.prefix(60)) { row($0) } }
             if !found.words.isEmpty {
                 title(String(localized: "Mots"))
@@ -424,6 +442,10 @@ struct StudyView: View {
             if !found.kanji.isEmpty {
                 title(String(localized: "Kanji"))
                 ForEach(found.kanji.prefix(30), id: \.self) { row(.kanji($0), String($0), words.kanji[$0]?.meaning ?? "", "", dot: nil) }
+            }
+            if let listed = found.listed, !listed.isEmpty {
+                title(String(localized: "Dans les listes"))
+                ForEach(listed) { row(courses.place($0), $0.word, reading: $0.isKanji ? nil : $0.reading, $0.meaning, $0.level, dot: nil) }
             }
         }
     }
@@ -453,6 +475,21 @@ struct StudyView: View {
             index.kanji.map { (name: String($0.character), fields: [kanji[$0.character]?.meaning ?? "", text.contains($0.character) ? text : ""]) }
         })
         return Found(lessons: ranked[0] + ranked[1], words: bases, kanji: characters.compactMap(\.first))
+    }
+
+    private func findListed(_ key: String) async {
+        do {
+            guard let catalogue = courses.catalogue else { found?.listed = []; return }
+            try await Task.sleep(nanoseconds: 300_000_000)
+            let text = search
+            var entries = try await Task.detached(priority: .userInitiated) { try catalogue.search(text) }.value
+            guard !Task.isCancelled, let shown = found, shown.key == key else { return }
+            let known = Set(shown.words + shown.kanji.map(String.init)), lessons = Set(shown.lessons.map { StudyPlace.item($0.id) })
+            entries.removeAll { known.contains($0.word) || lessons.contains(courses.place($0)) }
+            let french = try await words.french(entries, dictionary)
+            for index in entries.indices { if let better = french[entries[index].id] { entries[index].french = better } }
+            if !Task.isCancelled { found?.listed = entries }
+        } catch is CancellationError { return } catch { notice = String(localized: "Liste illisible : \(error.localizedDescription)") }
     }
 
     private func hint(_ text: String) -> some View {

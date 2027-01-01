@@ -41,6 +41,22 @@ final class GrammarCardTests: XCTestCase {
         XCTAssertEqual(try store.next(grammarOnly: true, settings: ReviewSettings(), now: now), .card(try XCTUnwrap(store.card(id: XCTUnwrap(point.id)))))
     }
 
+    /// Une tournure prise dans une liste n'a que son sens : sa carte est celle d'un mot, mais elle se révise avec la grammaire.
+    func testAPatternFromAListIsGrammar() throws {
+        let store = try ReviewStore.inMemory()
+        var pattern = try card("に相違ない|", store)
+        pattern.tags = ["kyokasho", GrammarCard.tag]
+        pattern = try store.add(pattern)
+        try store.add(card("mot|", store))
+        var settings = ReviewSettings()
+        (settings.newCardsPerDay, settings.newGrammarPerDay) = (1, 1)
+        XCTAssertEqual(try store.counts(grammarOnly: true, settings: settings, now: now).new, 1)
+        let (after, log) = try ReviewScheduler(settings: settings).review(pattern, grade: .easy, now: now)
+        try store.record(after, log: log)
+        XCTAssertEqual(try store.counts(settings: settings, now: now).new, 1, "elle compte dans la limite de la grammaire, pas dans celle des mots")
+        XCTAssertFalse(GrammarCard.isGrammar(pattern))
+    }
+
     func testSentenceChangesAtEachReview() throws {
         let store = try ReviewStore.inMemory()
         let fields = GrammarCard.fields(title: "〜ので", meaning: "comme", construction: "V~~ます~~ + ので", explanation: "e", trap: "p",

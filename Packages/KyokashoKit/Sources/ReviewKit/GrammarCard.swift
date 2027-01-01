@@ -8,7 +8,9 @@ import GRDB
 /// carte, qui reste lisible sans le livre et si la fiche change. Rien de nouveau dans la base : seule sa clé la distingue.
 public enum GrammarCard {
     static let keyPrefix = "grammar:"
-    static let isGrammar = Column("key").like(keyPrefix + "%")
+    /// Une tournure d'une liste toute faite n'a pas de phrase : sa carte ressemble à celle d'un mot, et seule cette étiquette la range ici.
+    public static let tag = "grammaire"
+    static let isGrammar = Column("key").like(keyPrefix + "%") || Column("tags").like("%\"\(tag)\"%")
 
     /// Une phrase et sa traduction, déjà en HTML, la tournure entre `<b>` et `</b>`.
     public struct Sentence: Equatable, Sendable {

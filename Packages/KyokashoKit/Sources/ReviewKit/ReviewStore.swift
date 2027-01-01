@@ -365,7 +365,7 @@ public final class ReviewStore: @unchecked Sendable {
     /// Nombre de nouvelles cartes vues pour la première fois depuis `dayStart` : les mots, ou la grammaire.
     func newIntroduced(_ db: Database, since dayStart: Date, deckId: Int64?, grammar: Bool) throws -> Int {
         var sql = "SELECT COUNT(DISTINCT l.cardId) FROM reviewLog l JOIN card c ON c.id = l.cardId WHERE l.state = 0 AND l.reviewedAt >= ?"
-            + " AND c.key \(grammar ? "" : "NOT ")LIKE '\(GrammarCard.keyPrefix)%'"
+            + " AND \(grammar ? "" : "NOT ")(c.key LIKE '\(GrammarCard.keyPrefix)%' OR c.tags LIKE '%\"\(GrammarCard.tag)\"%')"
         var args: StatementArguments = [dayStart]
         if let deckId { sql += " AND c.deckId = ?"; args += [deckId] }
         return try Int.fetchOne(db, sql: sql, arguments: args) ?? 0

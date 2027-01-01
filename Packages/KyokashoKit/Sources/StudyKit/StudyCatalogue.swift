@@ -18,12 +18,12 @@ public struct StudyCatalogue: Sendable {
     /// Juste de quoi trier, filtrer et compter une liste entière.
     public struct Mark: Identifiable, Hashable, Sendable {
         public let id: Int
-        public let word: String, reading: String, level: String, isKanji: Bool
+        public let word: String, reading: String, level: String, isKanji: Bool, isGrammar: Bool
         /// Le sens anglais propre à cette liste (白, un plat), vide pour le sens courant.
         public let ownSense: String
 
-        public init(id: Int, word: String, reading: String, level: String = "", isKanji: Bool = false, ownSense: String = "") {
-            (self.id, self.word, self.reading, self.level, self.isKanji, self.ownSense) = (id, word, reading, level, isKanji, ownSense)
+        public init(id: Int, word: String, reading: String, level: String = "", isKanji: Bool = false, isGrammar: Bool = false, ownSense: String = "") {
+            (self.id, self.word, self.reading, self.level, self.isKanji, self.isGrammar, self.ownSense) = (id, word, reading, level, isKanji, isGrammar, ownSense)
         }
     }
 
@@ -33,14 +33,14 @@ public struct StudyCatalogue: Sendable {
         /// Remplacé par celui des dictionnaires de l'iPad quand la liste ne l'a pas.
         public var french: String
         public let english: String, level: String
-        public let isKanji: Bool, isWord: Bool
+        public let isKanji: Bool, isWord: Bool, isGrammar: Bool
         /// Le sens est celui de cette liste (白, un plat), pas le sens courant du mot.
         public let hasOwnSense: Bool
         public var meaning: String { french.isEmpty ? english : french }
 
-        public init(id: Int, word: String, reading: String, french: String, english: String = "", level: String = "", isKanji: Bool = false, isWord: Bool = true, hasOwnSense: Bool = false) {
+        public init(id: Int, word: String, reading: String, french: String, english: String = "", level: String = "", isKanji: Bool = false, isWord: Bool = true, isGrammar: Bool = false, hasOwnSense: Bool = false) {
             (self.id, self.word, self.reading, self.french, self.english, self.level) = (id, word, reading, french, english, level)
-            (self.isKanji, self.isWord, self.hasOwnSense) = (isKanji, isWord, hasOwnSense)
+            (self.isKanji, self.isWord, self.isGrammar, self.hasOwnSense) = (isKanji, isWord, isGrammar, hasOwnSense)
         }
     }
 
@@ -113,7 +113,7 @@ public struct StudyCatalogue: Sendable {
                 SELECT a.ordre, a.type, a.ecriture, a.lecture, a.niveau, e.en FROM affichage a JOIN elements e ON e.liste = a.liste AND e.ordre = a.ordre
                 WHERE a.liste = ? ORDER BY a.ordre
                 """, arguments: [list.id])
-                .map { Mark(id: $0["ordre"], word: $0["ecriture"], reading: $0["lecture"] ?? "", level: $0["niveau"] ?? "", isKanji: $0["type"] == "kanji", ownSense: $0["en"] ?? "") }
+                .map { Mark(id: $0["ordre"], word: $0["ecriture"], reading: $0["lecture"] ?? "", level: $0["niveau"] ?? "", isKanji: $0["type"] == "kanji", isGrammar: $0["type"] == "grammaire", ownSense: $0["en"] ?? "") }
         }
     }
 
@@ -130,10 +130,31 @@ public struct StudyCatalogue: Sendable {
                 let word: String = row["ecriture"]
                 guard words.contains(word) else { continue }
                 found[row["liste"], default: []].append(Mark(id: row["ordre"], word: word, reading: row["lecture"] ?? "", level: row["niveau"] ?? "",
-                                                             isKanji: row["type"] == "kanji", ownSense: row["en"] ?? ""))
+                                                             isKanji: row["type"] == "kanji", isGrammar: row["type"] == "grammaire", ownSense: row["en"] ?? ""))
             }
             return found
         }
+    }
+
+    /// Ce que les listes contiennent pour un texte cherché : le mot exact, puis ce qui commence par lui, puis le plus court. Un mot
+    /// n'est montré qu'une fois, avec son sens courant.
+    public func search(_ text: String, limit: Int = 40) throws -> [Entry] {
+        let escaped = ["!", "%", "_"].reduce(text) { $0.replacingOccurrences(of: $1, with: "!" + $1) }
+        let found = try queue.read { db in
+            try Row.fetchAll(db, sql: """
+                SELECT f.id, f.type, f.ecriture, f.lecture, f.sens_fr, f.sens_en, f.niveau FROM fiches f
+                WHERE f.type <> 'leçon' AND (f.ecriture LIKE :any ESCAPE '!' OR f.lecture LIKE :any ESCAPE '!' OR f.sens_fr LIKE :any ESCAPE '!' OR f.sens_en LIKE :any ESCAPE '!')
+                AND f.id IN (SELECT e.fiche FROM elements e JOIN listes l ON l.id = e.liste WHERE l.filtre = 0)
+                ORDER BY f.ecriture = :text OR f.lecture = :text DESC, f.sens_fr LIKE :start ESCAPE '!' DESC, coalesce(f.niveau, '') DESC, length(f.ecriture), f.id LIMIT 400
+                """, arguments: ["text": text, "start": escaped + "%", "any": "%" + escaped + "%"])
+        }.map { row in
+            let type: String = row["type"]
+            return Entry(id: row["id"], word: row["ecriture"], reading: row["lecture"] ?? "", french: row["sens_fr"] ?? "", english: row["sens_en"] ?? "", level: row["niveau"] ?? "",
+                         isKanji: type == "kanji", isWord: type == "mot", isGrammar: type == "grammaire")
+        }
+        var ranked: [[Entry]] = [[], []], seen: Set<[String]> = []
+        for entry in found where seen.insert([entry.word, entry.reading, entry.isKanji ? "k" : ""]).inserted { if let rank = StudySearch.rank(text, in: [entry.word, entry.reading, entry.french, entry.english]) { ranked[rank].append(entry) } }
+        return Array((ranked[0] + ranked[1]).prefix(limit))
     }
 
     public func lesson(_ list: List, _ id: Int) throws -> Lesson? {
@@ -158,7 +179,7 @@ public struct StudyCatalogue: Sendable {
                 .map { row in
                     let type: String = row["type"]
                     return Entry(id: row["ordre"], word: row["ecriture"], reading: row["lecture"] ?? "", french: row["sens_fr"] ?? "", english: row["sens_en"] ?? "",
-                                 level: row["niveau"] ?? "", isKanji: type == "kanji", isWord: type == "mot", hasOwnSense: row["propre"])
+                                 level: row["niveau"] ?? "", isKanji: type == "kanji", isWord: type == "mot", isGrammar: type == "grammaire", hasOwnSense: row["propre"])
                 }
         }
     }

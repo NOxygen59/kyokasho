@@ -27,7 +27,7 @@ struct StudyHome: View {
                 }
                 HStack(alignment: .top, spacing: 14) { lesson; cards }.fixedSize(horizontal: false, vertical: true)
                 let doors = StudyDoor.allCases.compactMap { door in courses.current(door, level: level) }
-                HStack(alignment: .top, spacing: 14) { ForEach(doors) { door($0) } }.fixedSize(horizontal: false, vertical: true)
+                HStack(alignment: .top, spacing: 14) { ForEach(doors, id: \.door) { door($0) } }.fixedSize(horizontal: false, vertical: true)
                 BundledBaseRow(isFull: false)
                 // Sans les listes du paquet privé, les mots ne viennent que de ses manuels.
                 if StudyCourses.bundled == nil, !library.isReading, !doors.contains(where: { $0.door == .words }) {
