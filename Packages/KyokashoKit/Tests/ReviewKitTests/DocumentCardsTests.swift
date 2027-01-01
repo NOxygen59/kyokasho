@@ -58,6 +58,16 @@ final class DocumentCardsTests: XCTestCase {
         XCTAssertEqual(try store.card(id: XCTUnwrap(saved.id))?.reps, 3)
     }
 
+    func testEditingAWordKeepsTheSenseOfItsList() throws {
+        let store = try ReviewStore.inMemory()
+        var card = try add(store, "白|しろ|pig intestine", word: "白", reading: "しろ", document: "d", page: 1, at: 1)
+        card.fields["Lecture"] = "シロ"
+        card = try store.saveEdited(card)
+        XCTAssertEqual(card.key, "白|シロ|pig intestine")
+        card.fields["Lecture"] = "しろ"
+        XCTAssertEqual(try store.saveEdited(card).key, "白|しろ|pig intestine", "jamais la clé de « blanc »")
+    }
+
     func testEditingIntoAnExistingWordIsRefused() throws {
         let store = try ReviewStore.inMemory()
         _ = try add(store, "木|き", word: "木", reading: "き", document: "x", page: 1, at: 1)

@@ -39,6 +39,8 @@ final class BookSearchTests: XCTestCase {
         let last = BookSearch([(6, String(repeating: "あ", count: 900) + "\n\n遮音")]).hits(for: "遮音", limit: 1).first?.text
         XCTAssertEqual(last?.hasSuffix("\n\n遮音"), true, "le paragraphe d'avant ne chasse pas le mot")
         XCTAssertEqual(last?.count, 700)
+        let full = BookSearch([(7, "う\n\n" + String(repeating: "あ", count: 697) + "遮音")]).hits(for: "遮音", limit: 1).first?.text
+        XCTAssertEqual(full?.hasSuffix("遮音"), true, "une seule place libre : rien n'est mis devant")
         XCTAssertEqual(hits.first { $0.page == 5 }?.text, "短い。\n\n消失点は目の高さ。\n\n次。")
     }
 }
