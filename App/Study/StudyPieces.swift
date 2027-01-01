@@ -85,17 +85,20 @@ struct StudyRubyText: View {
     let text: String
     /// Lecture donnée par le manuel ou le dictionnaire, plus sûre que celle de l'app.
     var reading: String
+    /// Lectures déjà posées ; vide : aucune à montrer.
+    var given: [ReadingCheck.Ruby]?
     let size: CGFloat, font: Font
     /// L'analyseur se charge au lancement : ses lectures remplacent alors celles du système.
     @ObservedObject private var morphology = MorphologyService.shared
 
-    init(_ text: String, reading: String = "", size: CGFloat = 17, font: Font? = nil) {
-        (self.text, self.reading, self.size, self.font) = (text, reading, size, font ?? Atelier.font(size))
+    init(_ text: String, reading: String = "", given: [ReadingCheck.Ruby]? = nil, size: CGFloat = 17, font: Font? = nil) {
+        (self.text, self.reading, self.given, self.size, self.font) = (text, reading, given, size, font ?? Atelier.font(size))
     }
 
     private var rubies: [(range: Range<Int>, reading: String)] {
         let chars = Array(text)
         guard chars.contains(where: Furigana.isKanji) else { return [] }
+        if let given { return given.map { ($0.range, $0.reading) } }
         if !reading.isEmpty, let given = ReadingCheck.rubies(text, reading: reading) {
             let kept = given.filter { chars[$0.range].contains(where: Furigana.isKanji) }.map { (range: $0.range, reading: $0.reading) }
             if chars.indices.allSatisfy({ index in !Furigana.isKanji(chars[index]) || kept.contains { $0.range.contains(index) } }) { return kept }
@@ -174,7 +177,7 @@ struct StudySentenceText: View {
     var body: some View {
         FuriganaTextView(page: OCRPage(engine: "", lines: [OCRLine(text: text, box: NormBox(x: 0, y: 0, w: 1, h: 1), charBoxes: [], measuredCharBoxes: false,
                                                                    vertical: false, confidence: 1)], durationMs: 0),
-                         formatted: false, fontSize: size, marked: mark, readings: readings) { event in
+                         formatted: false, fontSize: size, marked: mark, readings: readings.map { [$0] }) { event in
             if case .open(let word, _, false) = event { onWord(word) }
         }
     }

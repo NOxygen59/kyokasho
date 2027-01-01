@@ -33,6 +33,51 @@ public struct StudyCatalogue: Sendable {
         public var meaning: String { french.isEmpty ? english : french }
     }
 
+    /// Un texte et les lectures à poser au-dessus. Écrit « {教室|きょうしつ}で » dans la base.
+    public struct RubyText: Hashable, Sendable {
+        public let text: String, rubies: [ReadingCheck.Ruby]
+
+        init(_ marked: String) {
+            var text = "", rubies: [ReadingCheck.Ruby] = [], rest = Substring(marked)
+            while let open = rest.firstIndex(of: "{"), let bar = rest[open...].firstIndex(of: "|"), let close = rest[bar...].firstIndex(of: "}") {
+                text += rest[..<open]
+                let start = text.count
+                text += rest[rest.index(after: open)..<bar]
+                rubies.append(ReadingCheck.Ruby(start: start, end: text.count, reading: String(rest[rest.index(after: bar)..<close])))
+                rest = rest[rest.index(after: close)...]
+            }
+            (self.text, self.rubies) = (text + rest, rubies)
+        }
+    }
+
+    /// Une leçon toute faite : un texte ou une conversation, ses mots, ses questions.
+    public struct Lesson: Sendable {
+        /// `french` vide : pas de traduction pour cette phrase.
+        public struct Line: Sendable { public let japanese: RubyText, french: String }
+        /// Phrase modèle (〜はどこですか), son anglais et ses exemples.
+        public struct Model: Sendable { public let pattern: String, english: String, examples: [String] }
+        public struct Question: Sendable { public let asked: RubyText, choices: [RubyText], answer: Int, explanation: String }
+
+        public let title: RubyText, lines: [Line]
+        /// Le français du texte entier, quand il ne se découpe pas phrase par phrase.
+        public let french: String
+        /// Le texte en anglais.
+        public let english: String
+        public let words: [Entry], models: [Model], questions: [Question]
+    }
+
+    private struct StoredLesson: Decodable {
+        struct Question: Decodable { let question: String, reponses: [String], bonne: Int, explication: String }
+        struct Model: Decodable {
+            let pattern: String, english: String, examples: [String]
+            init(from decoder: Decoder) throws {
+                var values = try decoder.unkeyedContainer()
+                (pattern, english, examples) = (try values.decode(String.self), try values.decode(String.self), try values.decode([String].self))
+            }
+        }
+        let titre: String, francais: String, explication: String, lignes: [[String]], mots: [[String]], modeles: [Model], questions: [Question]
+    }
+
     private let queue: DatabaseQueue
 
     public init(url: URL) throws {
@@ -56,6 +101,18 @@ public struct StudyCatalogue: Sendable {
             try Row.fetchAll(db, sql: "SELECT ordre, type, ecriture, lecture, niveau FROM affichage WHERE liste = ? ORDER BY ordre", arguments: [list.id])
                 .map { Mark(id: $0["ordre"], word: $0["ecriture"], reading: $0["lecture"] ?? "", level: $0["niveau"] ?? "", isKanji: $0["type"] == "kanji") }
         }
+    }
+
+    public func lesson(_ list: List, _ id: Int) throws -> Lesson? {
+        guard let json = try queue.read({ db in
+            try String.fetchOne(db, sql: "SELECT contenu FROM lecons JOIN elements USING (fiche) WHERE liste = ? AND ordre = ?", arguments: [list.id, id])
+        }) else { return nil }
+        let stored = try JSONDecoder().decode(StoredLesson.self, from: Data(json.utf8))
+        return Lesson(title: RubyText(stored.titre), lines: stored.lignes.map { Lesson.Line(japanese: RubyText($0[0]), french: $0[1]) }, french: stored.francais, english: stored.explication,
+                      words: stored.mots.enumerated().map { Entry(id: $0.offset, word: $0.element[0], reading: $0.element[1], french: $0.element[2], english: "", level: "",
+                                                                  isKanji: false, isWord: true, hasOwnSense: false) },
+                      models: stored.modeles.map { Lesson.Model(pattern: $0.pattern, english: $0.english, examples: $0.examples) },
+                      questions: stored.questions.map { Lesson.Question(asked: RubyText($0.question), choices: $0.reponses.map(RubyText.init), answer: $0.bonne, explanation: $0.explication) })
     }
 
     public func entries(_ list: List, _ ids: [Int]) throws -> [Entry] {

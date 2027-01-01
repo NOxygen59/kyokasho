@@ -77,14 +77,29 @@ struct ExamQuestionView: StudyPage {
     }
 
     private func choice(_ index: Int) -> some View {
-        let isRight = isRevealed && index == question.answer, isWrong = isRevealed && index == chosen && !isRight
+        let isWrong = isRevealed && index == chosen && index != question.answer
+        return StudyChoice(index: index, answer: question.answer, chosen: chosen, isRevealed: isRevealed) { onChoose(index) } label: {
+            Text(verbatim: question.choices[index]).font(.custom("HiraMinProN-W6", size: 21)).strikethrough(isWrong)
+                .foregroundStyle(isRevealed && index != question.answer ? Atelier.textSecondary : Atelier.textPrimary).multilineTextAlignment(.leading)
+        }
+        .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: [])
+    }
+}
+
+/// Une réponse à toucher, corrigée une fois `isRevealed`.
+struct StudyChoice<Label: View>: View {
+    let index: Int, answer: Int, chosen: Int?, isRevealed: Bool
+    let onChoose: () -> Void
+    @ViewBuilder let label: Label
+
+    var body: some View {
+        let isRight = isRevealed && index == answer, isWrong = isRevealed && index == chosen && !isRight
         // L'encre pour la bonne, la couleur pour l'erreur : dans un thème rouge, deux teintes du thème se confondraient.
         let tint = isRight ? Atelier.textPrimary : Atelier.Tint.japanese, isMarked = isRight || index == chosen
-        return Button { if !isRevealed { onChoose(index) } } label: {
+        Button { if !isRevealed { onChoose() } } label: {
             HStack(spacing: 14) {
                 Text(verbatim: "\(index + 1)").font(Atelier.font(15, weight: .bold)).foregroundStyle(Atelier.textSecondary).frame(width: 20)
-                Text(verbatim: question.choices[index]).font(.custom("HiraMinProN-W6", size: 21)).strikethrough(isWrong)
-                    .foregroundStyle(isRevealed && !isRight ? Atelier.textSecondary : Atelier.textPrimary).multilineTextAlignment(.leading)
+                label
                 Spacer(minLength: 0)
                 if isRight { Image(systemName: "checkmark").foregroundStyle(tint).accessibilityLabel("Bonne réponse") }
                 if isWrong { Image(systemName: "xmark").foregroundStyle(tint).accessibilityLabel("Ta réponse") }
@@ -95,7 +110,6 @@ struct ExamQuestionView: StudyPage {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: [])
         .accessibilityAddTraits(index == chosen ? .isSelected : [])
     }
 

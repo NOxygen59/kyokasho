@@ -13,7 +13,7 @@ struct StudyListsView: View {
     static let bundled = Bundle.main.url(forResource: "listes", withExtension: "sqlite")
 
     private enum Shelf: String, CaseIterable {
-        case jlpt, kanji, themes, speech, grammar
+        case jlpt, kanji, themes, speech, grammar, lessons
 
         var title: String {
             switch self {
@@ -22,6 +22,7 @@ struct StudyListsView: View {
             case .themes: return String(localized: "Thèmes")
             case .speech: return String(localized: "Façons de parler")
             case .grammar: return String(localized: "Grammaire")
+            case .lessons: return String(localized: "Leçons")
             }
         }
         /// Familles de l'atelier, dans l'ordre de l'écran.
@@ -32,6 +33,7 @@ struct StudyListsView: View {
             case .themes: return ["domaines", "culture"]
             case .speech: return ["registres", "dialectes"]
             case .grammar: return ["themes", "classes"]
+            case .lessons: return ["lecons"]
             }
         }
     }
@@ -53,7 +55,11 @@ struct StudyListsView: View {
     var body: some View {
         Group {
             if let catalogue, let opened {
-                StudyListView(catalogue: catalogue, list: opened, isPinned: pins.contains(opened.key), onPin: { pin(opened) }, onBack: { self.opened = nil }).id(opened.id)
+                if opened.section == Shelf.lessons.sections[0] {
+                    StudyReadyLessons(catalogue: catalogue, list: opened, level: $level, onBack: { self.opened = nil }).id(opened.id)
+                } else {
+                    StudyListView(catalogue: catalogue, list: opened, isPinned: pins.contains(opened.key), onPin: { pin(opened) }, onBack: { self.opened = nil }).id(opened.id)
+                }
             } else { wall }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -145,11 +151,12 @@ private extension StudyCatalogue.List {
     var size: String {
         if section == "kanji" || section == "ecole" { return String(localized: "\(count) kanji") }
         if section == "gram" || section == "themes" { return String(localized: "\(count) points") }
+        if section == "lecons" { return String(localized: "\(count) leçons") }
         return section == "signes" ? "\(count.formatted())" : String(localized: "\(count) mots")
     }
 }
 
-private struct StudyListPill: View {
+struct StudyListPill: View {
     let title: String, isOn: Bool
     let action: () -> Void
 
@@ -160,6 +167,21 @@ private struct StudyListPill: View {
                 .background(isOn ? Atelier.Tint.japanese : Atelier.surfaceHigh, in: Capsule()).contentShape(Capsule())
         }
         .buttonStyle(.plain).accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
+/// Met un mot dans les révisions, ou dit qu'il y est.
+struct StudyAddButton: View {
+    let isAdded: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: isAdded ? "checkmark" : "plus").font(Atelier.font(17, weight: .semibold)).frame(width: 44, height: 44)
+                .foregroundStyle(isAdded ? Atelier.onAccentInk.opacity(0.85) : Atelier.Tint.japanese)
+                .background(isAdded ? Atelier.Tint.japanese : Atelier.surfaceHigh, in: Circle()).contentShape(Circle())
+        }
+        .buttonStyle(.plain).accessibilityLabel(isAdded ? String(localized: "Déjà en révision") : String(localized: "Ajouter aux révisions"))
     }
 }
 
@@ -212,10 +234,7 @@ private struct StudyListView: View {
 
     private var head: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Button(action: onBack) {
-                Label("Toutes les listes", systemImage: "chevron.left").font(Atelier.font(15, weight: .semibold)).foregroundStyle(Atelier.Tint.japanese).frame(minHeight: 44).contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
+            StudyBackButton(title: String(localized: "Toutes les listes"), action: onBack)
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 Text(verbatim: list.name).font(Atelier.display(28)).foregroundStyle(Atelier.textPrimary)
                 Spacer(minLength: 0)
@@ -249,13 +268,7 @@ private struct StudyListView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             Text(verbatim: mark.level).font(Atelier.font(13, weight: .bold)).foregroundStyle(Atelier.textSecondary)
             let isAdded = inReview.contains(mark.id)
-            Button { learn([mark.id]) } label: {
-                Image(systemName: isAdded ? "checkmark" : "plus").font(Atelier.font(17, weight: .semibold)).frame(width: 44, height: 44)
-                    .foregroundStyle(isAdded ? Atelier.onAccentInk.opacity(0.85) : Atelier.Tint.japanese)
-                    .background(isAdded ? Atelier.Tint.japanese : Atelier.surfaceHigh, in: Circle()).contentShape(Circle())
-            }
-            .buttonStyle(.plain).disabled(busy || isAdded)
-            .accessibilityLabel(isAdded ? String(localized: "Déjà en révision") : String(localized: "Ajouter aux révisions"))
+            StudyAddButton(isAdded: isAdded) { learn([mark.id]) }.disabled(busy || isAdded)
         }
         .frame(minHeight: 64).contentShape(Rectangle())
         .onTapGesture { if entries[mark.id]?.isWord == true || mark.isKanji { looking = .init(text: mark.word) } }
@@ -274,24 +287,7 @@ private struct StudyListView: View {
     }
 
     private func check() async throws {
-        let marks = marks, store = review.store
-        inReview = try await Task.detached(priority: .userInitiated) {
-            let keys = try store.allKeys()
-            // Les lectures d'un kanji changent d'un dictionnaire à l'autre : sa carte se reconnaît à ses katakana ou à ses points, qu'un mot n'a pas.
-            let kanji = Set(keys.compactMap { key -> String? in
-                let parts = key.split(separator: "|", maxSplits: 1, omittingEmptySubsequences: false)
-                guard parts.count == 2, parts[0].count == 1, parts[1].unicodeScalars.contains(where: { (0x30A1...0x30FB).contains($0.value) || $0 == "." }) else { return nil }
-                return String(parts[0])
-            })
-            return Set(marks.filter { mark in
-                if mark.isKanji {
-                    // 峠 n'a que « とうげ » : sa carte ressemble à celle du mot.
-                    return kanji.contains(mark.word) || keys.contains(StudyCard.key(expression: mark.word, reading: mark.reading))
-                }
-                let isKana = mark.reading.isEmpty || mark.reading == mark.word
-                return (isKana ? ["", mark.word] : [mark.reading]).contains { keys.contains(StudyCard.key(expression: mark.word, reading: $0)) }
-            }.map(\.id))
-        }.value
+        inReview = try await StudyWords.inReview(marks.map { ($0.id, $0.word, $0.reading, $0.isKanji) }, review.store)
     }
 
     private func arrange() {

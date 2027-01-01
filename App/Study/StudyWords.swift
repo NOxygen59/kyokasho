@@ -206,6 +206,27 @@ final class StudyWords: ObservableObject {
         }
     }
 
+    /// Ceux qui ont déjà leur carte.
+    nonisolated static func inReview(_ words: [(id: Int, word: String, reading: String, isKanji: Bool)], _ store: ReviewStore) async throws -> Set<Int> {
+        try await Task.detached(priority: .userInitiated) {
+            let keys = try store.allKeys()
+            // Les lectures d'un kanji changent d'un dictionnaire à l'autre : sa carte se reconnaît à ses katakana ou à ses points, qu'un mot n'a pas.
+            let kanji = Set(keys.compactMap { key -> String? in
+                let parts = key.split(separator: "|", maxSplits: 1, omittingEmptySubsequences: false)
+                guard parts.count == 2, parts[0].count == 1, parts[1].unicodeScalars.contains(where: { (0x30A1...0x30FB).contains($0.value) || $0 == "." }) else { return nil }
+                return String(parts[0])
+            })
+            return Set(words.filter { item in
+                if item.isKanji {
+                    // 峠 n'a que « とうげ » : sa carte ressemble à celle du mot.
+                    return kanji.contains(item.word) || keys.contains(StudyCard.key(expression: item.word, reading: item.reading))
+                }
+                let isKana = item.reading.isEmpty || item.reading == item.word
+                return (isKana ? ["", item.word] : [item.reading]).contains { keys.contains(StudyCard.key(expression: item.word, reading: $0)) }
+            }.map(\.id))
+        }.value
+    }
+
     /// Le français des dictionnaires de l'iPad pour les mots que la liste n'a qu'en anglais.
     func french(_ entries: [StudyCatalogue.Entry], _ dictionary: DictionaryModel) async throws -> [Int: String] {
         let missing = entries.filter { $0.isWord && $0.french.isEmpty && !$0.hasOwnSense }, ids = dictionary.activeTermDictionaryIds

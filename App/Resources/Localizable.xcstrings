@@ -1,6 +1,55 @@
 {
   "sourceLanguage": "fr",
   "strings": {
+    "touche une phrase pour son français": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "touche une phrase pour son français" } },
+        "en": { "stringUnit": { "state": "translated", "value": "tap a sentence for its French" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "点按句子查看法语" } }
+      }
+    },
+    "Phrases modèles": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Phrases modèles" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Model sentences" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "句型" } }
+      }
+    },
+    "Questions": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Questions" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Questions" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "问题" } }
+      }
+    },
+    "Le texte en anglais": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Le texte en anglais" } },
+        "en": { "stringUnit": { "state": "translated", "value": "The text in English" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "英文全文" } }
+      }
+    },
+    "Pas de français pour cette leçon. Touche un mot pour son sens. Le texte en anglais arrive après les questions.": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Pas de français pour cette leçon. Touche un mot pour son sens. Le texte en anglais arrive après les questions." } },
+        "en": { "stringUnit": { "state": "translated", "value": "No French for this lesson. Tap a word for its meaning. The English text comes after the questions." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "本课没有法语。点按单词查看意思。英文全文在答题后显示。" } }
+      }
+    },
+    "Apprendre les %lld mots": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Apprendre les %lld mots" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Learn the %lld words" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "学习这 %lld 个单词" } }
+      }
+    },
+    "Leçon illisible : %@": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Leçon illisible : %@" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Unreadable lesson: %@" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "无法读取课程：%@" } }
+      }
+    },
     "Listes": {
       "localizations": {
         "fr": {
