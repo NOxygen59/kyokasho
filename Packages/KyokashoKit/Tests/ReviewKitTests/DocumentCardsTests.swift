@@ -66,6 +66,12 @@ final class DocumentCardsTests: XCTestCase {
         XCTAssertEqual(card.key, "白|シロ|pig intestine")
         card.fields["Lecture"] = "しろ"
         XCTAssertEqual(try store.saveEdited(card).key, "白|しろ|pig intestine", "jamais la clé de « blanc »")
+        // Une barre tapée dans la lecture n'est pas un sens de liste.
+        var typed = try add(store, "図|ず", word: "図", reading: "ず", document: "d", page: 1, at: 1)
+        typed.fields["Lecture"] = "ず|と"
+        typed = try store.saveEdited(typed)
+        typed.fields["Lecture"] = "と"
+        XCTAssertEqual(try store.saveEdited(typed).key, "図|と")
     }
 
     func testEditingIntoAnExistingWordIsRefused() throws {
