@@ -93,6 +93,12 @@ echo "$(<"$ROOT/packaging/accents-attendus.txt")  $BUILD/Payload/Kyokasho.app/ac
 BASE="${KYOKASHO_BASE:-$ROOT/../dictionnaires-construits/base-etude/Ma base.zip}"
 [[ "${KYOKASHO_PUBLIC:-0}" == 1 ]] || python3 "$ROOT/tools/copy_study_base.py" --source "$BASE" \
   --sha256 "$(<"$ROOT/packaging/base-etude-attendue.txt")" --app "$BUILD/Payload/Kyokasho.app"
+# Listes d'Étudier (01/01/2027) : une partie vient de sources à usage privé, donc jamais dans le dépôt ni dans un paquet public.
+LISTES="${KYOKASHO_LISTES:-$ROOT/../dictionnaires-construits/listes/listes.sqlite}"
+if [[ "${KYOKASHO_PUBLIC:-0}" != 1 ]]; then
+  cp "$LISTES" "$BUILD/Payload/Kyokasho.app/listes.sqlite"
+  echo "$(<"$ROOT/packaging/listes-attendues.txt")  $BUILD/Payload/Kyokasho.app/listes.sqlite" | shasum -a 256 -c - || { echo "Listes inattendues : $LISTES" >&2; exit 1; }
+fi
 
 # Pas de chinois sur iPad (décision de NOxygen59, 04/11/2026) : le catalogue commun le produit, le paquet le retire.
 find "$BUILD/Payload/Kyokasho.app" -type d -name 'zh-Hans.lproj' -prune -print0 | xargs -0 -r trash

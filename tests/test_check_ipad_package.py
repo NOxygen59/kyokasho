@@ -24,6 +24,7 @@ class CheckIPadPackageTests(unittest.TestCase):
         (app / "accents.tsv").touch()
         (app / "base-etude.zip").touch()
         (app / "base-etude.json").touch()
+        (app / "listes.sqlite").touch()
         with (app / "Info.plist").open("wb") as target:
             plistlib.dump({"CFBundleLocalizations": ["fr", "en"]}, target)
         return app
@@ -35,11 +36,12 @@ class CheckIPadPackageTests(unittest.TestCase):
     def test_manuals_never_leave_in_a_public_package(self):
         with tempfile.TemporaryDirectory() as folder:
             app = self.make_app(Path(folder))
-            self.assertEqual(len(problems(app, public=True)), 2)
+            self.assertEqual(len(problems(app, public=True)), 3)
             (app / "base-etude.zip").unlink()
             (app / "base-etude.json").unlink()
+            (app / "listes.sqlite").unlink()
             self.assertEqual(problems(app, public=True), [])
-            self.assertEqual(problems(app), ["Base des manuels absente : base-etude.zip", "Base des manuels absente : base-etude.json"])
+            self.assertEqual(problems(app), ["Base des manuels absente : base-etude.zip", "Base des manuels absente : base-etude.json", "Listes absentes : listes.sqlite"])
 
     def test_mac_only_content_is_reported(self):
         with tempfile.TemporaryDirectory() as folder:

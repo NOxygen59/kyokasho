@@ -70,8 +70,8 @@ def app_manifest(root, app, version, build, review):
                         ["Packages/KyokashoKit/Package.resolved", "Packages/GLMOCRKit/Package.resolved"]
                         if (root / name).is_file()},
         "lexiques": lexicons(app),
-        # Texte de manuels sous droits : ce paquet reste chez NOxygen59.
-        "publiable": not (Path(app) / "base-etude.zip").exists(),
+        # Texte de manuels sous droits, listes à usage privé : ce paquet reste chez NOxygen59.
+        "publiable": not any((Path(app) / name).exists() for name in ("base-etude.zip", "listes.sqlite")),
         "commande": "./build_ipa.sh",
     }
 

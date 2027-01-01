@@ -27,6 +27,10 @@ def problems(app, public=False):
             found.append(f"Texte de manuels dans un paquet public : {name}")
         elif not public and not (app / name).is_file():
             found.append(f"Base des manuels absente : {name}")
+    if public and list(app.rglob("listes.sqlite")):
+        found.append("Listes à usage privé dans un paquet public : listes.sqlite")
+    elif not public and not (app / "listes.sqlite").is_file():
+        found.append("Listes absentes : listes.sqlite")
     with (app / "Info.plist").open("rb") as source:
         info = plistlib.load(source)
     if "zh-Hans" in info.get("CFBundleLocalizations", []):
