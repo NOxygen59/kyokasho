@@ -2,6 +2,7 @@
 // Copyright (c) 2026 NOxygen59
 
 import SwiftUI
+import UIKit.UIGestureRecognizerSubclass
 
 // Menus, appuis longs et listes de choix dessinés par l'app (PLAN-FENETRES-MAISON-001). `Menu`, `Picker`, `Divider` et `tag` portent
 // exprès les noms de SwiftUI et s'écrivent comme eux : dans ce module, ce sont ceux-ci que Swift prend, et tout nouvel écran avec.
@@ -258,11 +259,18 @@ private struct SubMenuRow<Label: View, Content: View>: View {
     }
 
     private static func visit(_ view: UIView) {
-        for recognizer in view.gestureRecognizers ?? [] where recognizer.isEnabled && recognizer.numberOfTouches > 0 {
+        for recognizer in view.gestureRecognizers ?? [] where recognizer.isEnabled && recognizer.numberOfTouches > 0 && !(recognizer is SecondaryPress) {
             recognizer.isEnabled = false
             recognizer.isEnabled = true
         }
         view.subviews.forEach(visit)
+    }
+}
+
+/// Reconnu dès l'appui du bouton droit : au relâchement, le bouton dessous aurait déjà agi (le livre s'ouvrait sous son menu).
+private final class SecondaryPress: UIGestureRecognizer {
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        state = event.buttonMask.contains(.secondary) ? .recognized : .failed
     }
 }
 
@@ -276,8 +284,7 @@ private struct SubMenuRow<Label: View, Content: View>: View {
         hovered = (id, open)
         for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
             for window in scene.windows where !windows.contains(window) {
-                let click = UITapGestureRecognizer(target: self, action: #selector(clicked))
-                click.buttonMaskRequired = .secondary
+                let click = SecondaryPress(target: self, action: #selector(clicked))
                 // iOS ne lit ce bouton que pour une souris : un doigt ou le Pencil passerait pour un clic droit.
                 click.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.indirectPointer.rawValue)]
                 click.cancelsTouchesInView = false
@@ -295,7 +302,11 @@ private struct SubMenuRow<Label: View, Content: View>: View {
     func cover() { covered = hovered?.id }
     func uncover() { covered = nil }
 
-    @objc private func clicked() { if let hovered, hovered.id != covered { hovered.open() } }
+    @objc private func clicked() {
+        guard let hovered, hovered.id != covered else { return }
+        TouchCanceller.cancel()
+        hovered.open()
+    }
 
     func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
 }

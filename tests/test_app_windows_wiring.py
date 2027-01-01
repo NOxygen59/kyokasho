@@ -63,12 +63,19 @@ class AppWindowsWiringTests(unittest.TestCase):
     def test_only_a_pointer_opens_a_menu_by_right_click(self):
         """Essai iPad 1.9.2 : un doigt dans le lecteur ouvrait le menu du livre survolé sur l'accueil, resté dessous."""
         menu = (APP / "Design/AppMenu.swift").read_text(encoding="utf-8")
-        self.assertEqual(menu.count("buttonMaskRequired"), 1)
+        self.assertEqual(menu.count("event.buttonMask.contains(.secondary)"), 1)
         self.assertIn("click.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.indirectPointer.rawValue)]", menu)
         host = (APP / "Reader/DocumentTabsBar.swift").read_text(encoding="utf-8")
         self.assertIn("SecondaryClick.shared.cover()", host[host.index(".onAppear {"):host.index(".onDisappear {")])
         self.assertIn(".onDisappear { hideTask?.cancel(); SecondaryClick.shared.uncover() }", host)
-        self.assertIn("if let hovered, hovered.id != covered { hovered.open() }", menu)
+        # Recette 1.9.3 (151) : le clic droit ouvrait aussi le livre, sous son menu.
+        clicked = menu.split("@objc private func clicked() {", 1)[1].split("\n    }\n", 1)[0]
+        self.assertRegex(clicked, r"guard let hovered, hovered.id != covered else \{ return \}\s+TouchCanceller.cancel\(\)\s+hovered.open\(\)")
+
+    def test_the_lookup_page_keeps_its_own_touches(self):
+        """Recette 1.9.3 (151) : le bas des pastilles de source, au-dessus de la page web, ne répondait pas."""
+        popup = code(APP / "Dictionary/LookupPopup.swift")
+        self.assertRegex(popup, r"handle\(message\)\s+\}\s+\.contentShape\(Rectangle\(\)\)")
 
     def test_theme_settings_do_not_rely_on_the_environment(self):
         """Plantage iPad 1.9.2 (iOS 16.6.1) : `ThemeManager` absent de l'environnement dans `ThemeAppearancePicker`."""

@@ -774,6 +774,8 @@ struct LookupPopup: View {
                               mediaRoot: dictionaryModel.database?.mediaRoot) { message in
                     handle(message)
                 }
+                // Sans forme, SwiftUI donne à cette vue les touchers jusqu'à 24 points autour : le bas des pastilles ne répondait pas.
+                .contentShape(Rectangle())
                 // Au-dessus du menu : il ne couvre pas ses lignes.
                 .overlay(alignment: .bottomTrailing) {
                     if let expand {
