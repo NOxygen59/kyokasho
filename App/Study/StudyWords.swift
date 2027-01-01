@@ -28,6 +28,8 @@ final class StudyWords: ObservableObject {
     private var kanaKeys: [String: [String]] = [:]
     /// Change avec ce qui est chargé.
     private(set) var loaded = ""
+    /// Les mots des manuels tels qu'ils sont maintenant : faux pendant la lecture d'un manuel ajouté.
+    private(set) var isReady = false
     private var lookups: (key: String, value: ExamLookups)?
 
     /// Les dictionnaires consultés : change quand l'un d'eux arrive, part ou est mis à jour.
@@ -46,6 +48,7 @@ final class StudyWords: ObservableObject {
         var content = Hasher()
         for word in listed { content.combine([word.base, word.reading, word.meaning]); content.combine(word.kana) }
         let key = Self.key(dictionary) + "|\(content.finalize())"
+        isReady = key == loaded
         guard key != loaded, let database = dictionary.database else { return }
         let journey = DiagnosticJourney(.dictionnaire, "etude_mots")
         let ids = dictionary.activeTermDictionaryIds, kanjiIds = Self.kanjiDictionaries(dictionary)
@@ -74,7 +77,7 @@ final class StudyWords: ObservableObject {
             guard !Task.isCancelled else { journey.cancel("etude_mots"); return }
             (words, kanji) = found
             kanaKeys = StudyIndex.kanaSpellings(listed).mapValues { $0.flatMap { kana in [kana, ""].map { StudyCard.key(expression: kana, reading: $0) } } }
-            loaded = key
+            (loaded, isReady) = (key, true)
             journey.succeed("etude_mots", counts: [DiagnosticCount("resultats", words.count)])
         } catch is CancellationError { journey.cancel("etude_mots") } catch { journey.fail("etude_mots", error) }
     }
@@ -207,7 +210,7 @@ final class StudyWords: ObservableObject {
                         throw NSError(domain: "Kyokasho.Cartes", code: 1,
                                       userInfo: [NSLocalizedDescriptionKey: String(localized: "Choisis un paquet et un modèle dans les réglages des cartes.")])
                     }
-                    own.append(StudyCard(deckId: deckId, templateId: templateId, key: StudyCard.key(expression: entry.word, reading: entry.reading, ownSense: entry.hasOwnSense ? entry.english : ""), fields: fields,
+                    own.append(StudyCard(deckId: deckId, templateId: templateId, key: StudyCard.key(expression: entry.word, reading: entry.reading, ownSense: entry.mark.cardSense), fields: fields,
                                          tags: ["kyokasho", entry.isGrammar ? GrammarCard.tag : "lexique"], sourceDocumentId: place.book, sourcePage: place.page))
                 }
             }

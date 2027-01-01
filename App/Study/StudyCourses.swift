@@ -109,7 +109,7 @@ struct StudyKeys: Sendable {
     }
 
     func contains(_ item: StudyCatalogue.Mark) -> Bool {
-        if !item.ownSense.isEmpty { return keys.contains(StudyCard.key(expression: item.word, reading: item.reading, ownSense: item.ownSense)) }
+        if !item.cardSense.isEmpty { return keys.contains(StudyCard.key(expression: item.word, reading: item.reading, ownSense: item.cardSense)) }
         // 峠 n'a que « とうげ » : sa carte ressemble à celle du mot.
         if item.isKanji { return kanji.contains(item.word) || keys.contains(StudyCard.key(expression: item.word, reading: item.reading)) }
         let isKana = item.reading.isEmpty || item.reading == item.word
@@ -249,16 +249,18 @@ final class StudyCourses: ObservableObject {
         if lessons?.revision != shelf.revision {
             var byTitle: [String: StudyItem?] = [:]
             for item in GrammarBook.levels.flatMap({ shelf.items[$0] ?? [] }) {
-                let titles = [item.title] + (item.explained.map { [String($0.title.prefix { $0 != " " })] } ?? [])
-                for title in Set(titles.flatMap { $0.split(whereSeparator: { "・/／".contains($0) }).map { Self.naked(String($0)) } }) {
-                    if let known = byTitle[title] { if known?.cardKey != item.cardKey { byTitle[title] = .some(nil) } } else { byTitle[title] = item }
+                // « 〜そうだ (ouï-dire) » n'est qu'un des emplois de そうだ : cette tournure n'est reliée à rien.
+                let point = item.explained?.title.split(separator: " ") ?? [], parts = { (title: String) in title.split(whereSeparator: { "・/／".contains($0) }).map { Self.naked(String($0)) } }
+                let unsure = point.count > 1 ? parts(String(point[0])) : []
+                for title in Set(parts(item.title) + (point.first.map { parts(String($0)) } ?? [])) {
+                    if unsure.contains(title) { byTitle[title] = .some(nil) } else if let known = byTitle[title] { if known?.cardKey != item.cardKey { byTitle[title] = .some(nil) } } else { byTitle[title] = item }
                 }
             }
             lessons = (shelf.revision, byTitle)
         }
         let title = Self.naked(word)
-        // Un seul kana (と, が) a plusieurs emplois que son écriture ne distingue pas.
-        guard title.count > 1 || title.contains(where: Furigana.isKanji) else { return nil }
+        // Un seul kana (と, が) a plusieurs emplois que son écriture ne distingue pas, et ～本 (compteur) n'est pas 本.
+        guard title.count > 1 || word.count == 1 && word.contains(where: Furigana.isKanji) else { return nil }
         return lessons?.byTitle[title] ?? nil
     }
 
@@ -314,7 +316,7 @@ final class StudyCourses: ObservableObject {
     /// Les cinq prochains sans carte ; quand il n'y en a plus, cinq au hasard parmi les siens. `nil` : rien à demander.
     func session(_ course: StudyCourse, among shown: [StudyCatalogue.Mark]? = nil, _ dictionary: DictionaryModel, _ review: ReviewModel) async throws -> StudySession? {
         // Un mot dont la fiche n'est pas encore lue n'aurait pas de carte à la fin.
-        if case .manuals = course.source, StudyWords.shared.loaded.isEmpty { throw Failure.stillReading }
+        if case .manuals = course.source, !StudyWords.shared.isReady { throw Failure.stillReading }
         var marks = shown ?? []
         if shown == nil { marks = try await self.marks(course) }
         let states = states(marks, course, try await StudyCards.read(review.store)), new = marks.filter { states[$0.id] == .new }

@@ -25,6 +25,8 @@ public struct StudyCatalogue: Sendable {
         public init(id: Int, word: String, reading: String, level: String = "", isKanji: Bool = false, isGrammar: Bool = false, ownSense: String = "") {
             (self.id, self.word, self.reading, self.level, self.isKanji, self.isGrammar, self.ownSense) = (id, word, reading, level, isKanji, isGrammar, ownSense)
         }
+        /// Ce qui distingue sa carte de celle du mot écrit pareil : un sens à part, ou une tournure (あの, le démonstratif, n'est pas le mot « là-bas »).
+        public var cardSense: String { ownSense.isEmpty && isGrammar ? "grammaire" : ownSense }
     }
 
     public struct Entry: Identifiable, Hashable, Sendable {
@@ -136,25 +138,29 @@ public struct StudyCatalogue: Sendable {
         }
     }
 
-    /// Ce que les listes contiennent pour un texte cherché : le mot exact, puis ce qui commence par lui, puis le plus court. Un mot
-    /// n'est montré qu'une fois, avec son sens courant.
+    /// Ce que les listes montrent pour un texte cherché : le mot exact, puis ce qui commence par lui, puis le plus court. Une ligne par carte.
     public func search(_ text: String, limit: Int = 40) throws -> [Entry] {
         let escaped = ["!", "%", "_"].reduce(text) { $0.replacingOccurrences(of: $1, with: "!" + $1) }
         let found = try queue.read { db in
             try Row.fetchAll(db, sql: """
-                SELECT f.id, f.type, f.ecriture, f.lecture, f.sens_fr, f.sens_en, f.niveau FROM fiches f
-                WHERE f.type <> 'leçon' AND (f.ecriture LIKE :any ESCAPE '!' OR f.lecture LIKE :any ESCAPE '!' OR f.sens_fr LIKE :any ESCAPE '!' OR f.sens_en LIKE :any ESCAPE '!')
-                AND f.id IN (SELECT e.fiche FROM elements e JOIN listes l ON l.id = e.liste WHERE l.filtre = 0)
-                ORDER BY f.ecriture = :text OR f.lecture = :text DESC, f.sens_fr LIKE :start ESCAPE '!' DESC, coalesce(f.niveau, '') DESC, length(f.ecriture), f.id LIMIT 400
+                SELECT min(e.rowid) AS ordre, a.type, a.ecriture, a.lecture, a.sens_fr, a.sens_en, a.niveau, e.en IS NOT NULL AS propre
+                FROM affichage a JOIN elements e ON e.liste = a.liste AND e.ordre = a.ordre JOIN listes l ON l.id = a.liste
+                WHERE l.filtre = 0 AND a.type <> 'leçon' AND (a.ecriture LIKE :any ESCAPE '!' OR a.lecture LIKE :any ESCAPE '!' OR a.sens_fr LIKE :any ESCAPE '!' OR a.sens_en LIKE :any ESCAPE '!')
+                GROUP BY a.type, a.ecriture, a.lecture, e.en
+                ORDER BY a.ecriture = :text OR a.lecture = :text DESC, propre, a.sens_fr LIKE :start ESCAPE '!' DESC, coalesce(a.niveau, '') DESC, length(a.ecriture), ordre LIMIT 400
                 """, arguments: ["text": text, "start": escaped + "%", "any": "%" + escaped + "%"])
-        }.map { row in
-            let type: String = row["type"]
-            return Entry(id: row["id"], word: row["ecriture"], reading: row["lecture"] ?? "", french: row["sens_fr"] ?? "", english: row["sens_en"] ?? "", level: row["niveau"] ?? "",
-                         isKanji: type == "kanji", isWord: type == "mot", isGrammar: type == "grammaire")
-        }
+        }.map(Self.entry)
         var ranked: [[Entry]] = [[], []], seen: Set<[String]> = []
-        for entry in found where seen.insert([entry.word, entry.reading, entry.isKanji ? "k" : ""]).inserted { if let rank = StudySearch.rank(text, in: [entry.word, entry.reading, entry.french, entry.english]) { ranked[rank].append(entry) } }
+        for entry in found where seen.insert([entry.word, entry.reading, entry.isKanji ? "k" : entry.isGrammar ? "g" : "", entry.hasOwnSense ? entry.english : ""]).inserted {
+            if let rank = StudySearch.rank(text, in: [entry.word, entry.reading, entry.french, entry.english]) { ranked[rank].append(entry) }
+        }
         return Array((ranked[0] + ranked[1]).prefix(limit))
+    }
+
+    private static func entry(_ row: Row) -> Entry {
+        let type: String = row["type"]
+        return Entry(id: row["ordre"], word: row["ecriture"], reading: row["lecture"] ?? "", french: row["sens_fr"] ?? "", english: row["sens_en"] ?? "",
+                     level: row["niveau"] ?? "", isKanji: type == "kanji", isWord: type == "mot", isGrammar: type == "grammaire", hasOwnSense: row["propre"])
     }
 
     public func lesson(_ list: List, _ id: Int) throws -> Lesson? {
@@ -176,11 +182,7 @@ public struct StudyCatalogue: Sendable {
                 FROM affichage a JOIN elements e ON e.liste = a.liste AND e.ordre = a.ordre
                 WHERE a.liste = ? AND a.ordre IN (\(Array(repeating: "?", count: ids.count).joined(separator: ","))) ORDER BY a.ordre
                 """, arguments: StatementArguments([list.id] + ids.map(Int64.init)))
-                .map { row in
-                    let type: String = row["type"]
-                    return Entry(id: row["ordre"], word: row["ecriture"], reading: row["lecture"] ?? "", french: row["sens_fr"] ?? "", english: row["sens_en"] ?? "",
-                                 level: row["niveau"] ?? "", isKanji: type == "kanji", isWord: type == "mot", isGrammar: type == "grammaire", hasOwnSense: row["propre"])
-                }
+                .map(Self.entry)
         }
     }
 }

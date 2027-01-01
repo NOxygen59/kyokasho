@@ -45,7 +45,8 @@ final class StudyCatalogueTests: XCTestCase {
         let catalogue = try catalogue()
         XCTAssertEqual(try catalogue.search("カレー").map(\.word), ["カレー"])
         XCTAssertEqual(try catalogue.search("blan").map(\.word), ["白"])
-        XCTAssertEqual(try catalogue.search("blanc").map(\.hasOwnSense), [false], "le sens courant, pas celui d'une seule liste")
+        XCTAssertEqual(try catalogue.search("白").map(\.hasOwnSense), [false, true], "le sens courant d'abord, puis celui d'une seule liste, chacun avec sa carte")
+        XCTAssertEqual(try catalogue.search("pig").map(\.hasOwnSense), [true])
         XCTAssertEqual(try catalogue.search("lanc").map(\.word), [], "pas au milieu d'un mot français")
         XCTAssertEqual(try catalogue.search("どこ").map(\.word), [])
         XCTAssertEqual(try catalogue.search("%").map(\.word), [])
@@ -65,6 +66,12 @@ final class StudyCatalogueTests: XCTestCase {
         XCTAssertEqual(lesson.questions.first?.choices.map(\.text), ["駅", "町"])
         XCTAssertEqual(lesson.questions.first?.answer, 1)
         XCTAssertNil(try catalogue.lesson(list, 2))
+    }
+
+    func testAPatternHasItsOwnCard() {
+        XCTAssertEqual(StudyCatalogue.Mark(id: 1, word: "あの", reading: "", isGrammar: true).cardSense, "grammaire")
+        XCTAssertEqual(StudyCatalogue.Mark(id: 1, word: "あの", reading: "").cardSense, "")
+        XCTAssertEqual(StudyCatalogue.Mark(id: 1, word: "そう", reading: "", isGrammar: true, ownSense: "looks like").cardSense, "looks like")
     }
 
     func testAWordKeepsTheSenseOfItsList() throws {

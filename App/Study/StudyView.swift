@@ -34,7 +34,8 @@ struct StudyView: View {
     /// Famille de leçons toutes faites ouverte à la place de ses manuels.
     @State private var ready: StudyCatalogue.List?
     @State private var session: StudySession?
-    @State private var isPreparing = false
+    /// La séance qui se prépare ; partir voir autre chose l'abandonne.
+    @State private var preparing: Task<Void, Never>?
     /// Une séance qui ne peut pas commencer.
     @State private var notice: String?
     @Environment(\.dismiss) private var dismiss
@@ -94,6 +95,9 @@ struct StudyView: View {
         }
         // Une fiche demandée ailleurs se montre à côté des leçons de ses manuels.
         .onChange(of: library.path) { _ in ready = nil }
+        // Parti voir autre chose : la séance qui se préparait ne l'interrompt pas.
+        .onChange(of: library.room) { _ in abandon() }
+        .onChange(of: library.screen) { _ in abandon() }
     }
 
     private var study: some View {
@@ -172,19 +176,19 @@ struct StudyView: View {
         .atelierPanel()
     }
 
+    private func abandon() { preparing?.cancel(); preparing = nil }
+
     private func learn(_ course: StudyCourse, among marks: [StudyCatalogue.Mark]? = nil) {
-        guard !isPreparing else { return }
-        isPreparing = true
+        guard preparing == nil else { return }
         notice = nil
-        let room = library.room
-        Task {
+        preparing = Task {
             do {
                 let prepared = try await courses.session(course, among: marks, dictionary, review)
-                // Parti voir autre chose entre-temps : la séance ne l'interrompt pas.
-                if library.room == room, library.screen == .study { session = prepared }
+                guard !Task.isCancelled else { return }
+                session = prepared
                 if prepared == nil { notice = String(localized: "Aucun sens à apprendre dans cette liste.") }
-            } catch { notice = error is StudyCourses.Failure ? error.localizedDescription : String(localized: "Liste illisible : \(error.localizedDescription)") }
-            isPreparing = false
+            } catch { if !Task.isCancelled { notice = error is StudyCourses.Failure ? error.localizedDescription : String(localized: "Liste illisible : \(error.localizedDescription)") } }
+            if !Task.isCancelled { preparing = nil }
         }
     }
 
