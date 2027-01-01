@@ -262,6 +262,11 @@ public final class ReviewStore: @unchecked Sendable {
         try writer.read { db in Set(try String.fetchAll(db, StudyCard.select(Column("key")))) }
     }
 
+    /// Celles dont il s'est souvenu en révision : apprises, tant qu'un oubli ne les renvoie pas à l'apprentissage.
+    public func learnedKeys() throws -> Set<String> {
+        try writer.read { db in Set(try String.fetchAll(db, StudyCard.select(Column("key")).filter(Column("state") == MemoryState.review.rawValue))) }
+    }
+
     /// Cartes déjà créées pour ces clés, avec le document d'où chacune vient (`""` : aucun) — PLAN-CARTES-001, E2,
     /// DEC-CA-03 : « déjà en carte » et « déjà en carte (autre livre) » dans « Créer des cartes de cette page ».
     public func existingCardDocuments(_ keys: [String]) throws -> [String: String] {

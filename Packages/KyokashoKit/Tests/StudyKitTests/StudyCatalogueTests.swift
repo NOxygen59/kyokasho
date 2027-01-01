@@ -35,6 +35,12 @@ final class StudyCatalogueTests: XCTestCase {
         XCTAssertEqual(lists.map(\.level), ["N5", "", ""])
     }
 
+    func testTheSameWordIsFoundInEveryListButTheDirectories() throws {
+        let found = try catalogue().marks(of: ["白"])
+        XCTAssertEqual(found.mapValues { $0.map(\.ownSense) }, [1: ["pig intestine"], 3: [""]])
+        XCTAssertEqual(try catalogue().marks(of: []), [:])
+    }
+
     func testALessonKeepsItsReadingsAndItsFrench() throws {
         let text = StudyCatalogue.RubyText("{教室|きょうしつ}で{学|まな}ぶ。")
         XCTAssertEqual(text.text, "教室で学ぶ。")

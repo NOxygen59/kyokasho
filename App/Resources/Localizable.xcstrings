@@ -1,6 +1,468 @@
 {
   "sourceLanguage": "fr",
   "strings": {
+    "**%lld** apprise sur %@": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "**%lld** apprise sur %@" } },
+        "en": { "stringUnit": { "state": "translated", "value": "**%lld** learned out of %@" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "已学会 **%lld** / %@" } }
+      }
+    },
+    "Les mots et les kanjis viennent de tes manuels : importe un manuel déjà analysé, ou lance sa lecture.": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Les mots et les kanjis viennent de tes manuels : importe un manuel déjà analysé, ou lance sa lecture." } },
+        "en": { "stringUnit": { "state": "translated", "value": "Words and kanji come from your textbooks: import one that is already analysed, or start reading it." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "单词和汉字来自你的教材：请导入已分析的教材，或开始读取。" } }
+      }
+    },
+    "Appris": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Appris" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Learned" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "已学会" } }
+      }
+    },
+    "Aucun sens à apprendre dans cette liste.": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Aucun sens à apprendre dans cette liste." } },
+        "en": { "stringUnit": { "state": "translated", "value": "Nothing to learn in this list." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "此列表中没有可学习的释义。" } }
+      }
+    },
+    "Leçons prêtes": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Leçons prêtes" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Ready-made lessons" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "现成课程" } }
+      }
+    },
+    "Choisis un mot à gauche.": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Choisis un mot à gauche." } },
+        "en": { "stringUnit": { "state": "translated", "value": "Choose a word on the left." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "请在左侧选择一个词。" } }
+      }
+    },
+    "Fiche de grammaire": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Fiche de grammaire" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Grammar page" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "语法页" } }
+      }
+    },
+    "JLPT, par niveau": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "JLPT, par niveau" } },
+        "en": { "stringUnit": { "state": "translated", "value": "JLPT, by level" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "JLPT（按级别）" } }
+      }
+    },
+    "Culture japonaise": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Culture japonaise" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Japanese culture" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "日本文化" } }
+      }
+    },
+    "Dialectes": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Dialectes" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Dialects" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "方言" } }
+      }
+    },
+    "Préparation au JLPT": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Préparation au JLPT" } },
+        "en": { "stringUnit": { "state": "translated", "value": "JLPT preparation" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "JLPT 备考" } }
+      }
+    },
+    "Types de mots": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Types de mots" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Word types" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "词类" } }
+      }
+    },
+    "École japonaise": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "École japonaise" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Japanese school" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "日本学校" } }
+      }
+    },
+    "Radicaux et nombres": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Radicaux et nombres" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Radicals and numbers" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "部首与数字" } }
+      }
+    },
+    "Par thème": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Par thème" } },
+        "en": { "stringUnit": { "state": "translated", "value": "By topic" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "按主题" } }
+      }
+    },
+    "1 mot": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "1 mot" } },
+        "en": { "stringUnit": { "state": "translated", "value": "1 word" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "1 个单词" } }
+      }
+    },
+    "1 tournure": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "1 tournure" } },
+        "en": { "stringUnit": { "state": "translated", "value": "1 pattern" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "1 个句型" } }
+      }
+    },
+    "%lld tournures": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "%lld tournures" } },
+        "en": { "stringUnit": { "state": "translated", "value": "%lld patterns" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "%lld 个句型" } }
+      }
+    },
+    "M'entraîner": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "M'entraîner" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Practice" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "练习" } }
+      }
+    },
+    "Apprendre 1 mot": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Apprendre 1 mot" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Learn 1 word" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "学习 1 个单词" } }
+      }
+    },
+    "Apprendre %lld mots": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Apprendre %lld mots" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Learn %lld words" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "学习 %lld 个单词" } }
+      }
+    },
+    "Apprendre %lld kanji": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Apprendre %lld kanji" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Learn %lld kanji" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "学习 %lld 个汉字" } }
+      }
+    },
+    "Apprendre 1 tournure": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Apprendre 1 tournure" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Learn 1 pattern" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "学习 1 个句型" } }
+      }
+    },
+    "Apprendre %lld tournures": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Apprendre %lld tournures" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Learn %lld patterns" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "学习 %lld 个句型" } }
+      }
+    },
+    "Mots de mes manuels %@": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Mots de mes manuels %@" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Words from my %@ textbooks" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "我的 %@ 教材单词" } }
+      }
+    },
+    "Kanji de mes manuels %@": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Kanji de mes manuels %@" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Kanji from my %@ textbooks" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "我的 %@ 教材汉字" } }
+      }
+    },
+    "Progression illisible : %@": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Progression illisible : %@" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Progress can't be read: %@" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "无法读取进度：%@" } }
+      }
+    },
+    "Que veux-tu apprendre ?": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Que veux-tu apprendre ?" } },
+        "en": { "stringUnit": { "state": "translated", "value": "What do you want to learn?" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "你想学什么？" } }
+      }
+    },
+    "Chercher": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Chercher" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Search" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "搜索" } }
+      }
+    },
+    "Mes leçons": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Mes leçons" } },
+        "en": { "stringUnit": { "state": "translated", "value": "My lessons" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "我的课程" } }
+      }
+    },
+    "Tout est fait": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Tout est fait" } },
+        "en": { "stringUnit": { "state": "translated", "value": "All done" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "全部完成" } }
+      }
+    },
+    "Reprendre la leçon": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Reprendre la leçon" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Resume the lesson" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "继续课程" } }
+      }
+    },
+    "Commencer la leçon": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Commencer la leçon" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Start the lesson" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "开始课程" } }
+      }
+    },
+    "Toutes les leçons": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Toutes les leçons" } },
+        "en": { "stringUnit": { "state": "translated", "value": "All lessons" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "所有课程" } }
+      }
+    },
+    "Rien à revoir": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Rien à revoir" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Nothing to review" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "没有待复习内容" } }
+      }
+    },
+    "1 carte à revoir": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "1 carte à revoir" } },
+        "en": { "stringUnit": { "state": "translated", "value": "1 card to review" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "1 张待复习卡片" } }
+      }
+    },
+    "%lld cartes à revoir": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "%lld cartes à revoir" } },
+        "en": { "stringUnit": { "state": "translated", "value": "%lld cards to review" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "%lld 张待复习卡片" } }
+      }
+    },
+    "Changer de liste": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Changer de liste" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Change list" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "更换列表" } }
+      }
+    },
+    "Voir toute la liste": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Voir toute la liste" } },
+        "en": { "stringUnit": { "state": "translated", "value": "See the whole list" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "查看完整列表" } }
+      }
+    },
+    "%@ à découvrir": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "%@ à découvrir" } },
+        "en": { "stringUnit": { "state": "translated", "value": "%@ to discover" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "%@待学习" } }
+      }
+    },
+    "**%lld** apprises sur %@": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "**%lld** apprises sur %@" } },
+        "en": { "stringUnit": { "state": "translated", "value": "**%lld** learned out of %@" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "已学会 **%lld** / %@" } }
+      }
+    },
+    "**%lld** appris sur %@": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "**%lld** appris sur %@" } },
+        "en": { "stringUnit": { "state": "translated", "value": "**%lld** learned out of %@" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "已学会 **%lld** / %@" } }
+      }
+    },
+    "et %lld en cours": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "et %lld en cours" } },
+        "en": { "stringUnit": { "state": "translated", "value": "and %lld in progress" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "另有 %lld 个学习中" } }
+      }
+    },
+    "Aucune liste de ce nom.": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Aucune liste de ce nom." } },
+        "en": { "stringUnit": { "state": "translated", "value": "No list with this name." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "没有此名称的列表。" } }
+      }
+    },
+    "Quels mots veux-tu apprendre ?": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Quels mots veux-tu apprendre ?" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Which words do you want to learn?" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "你想学哪些单词？" } }
+      }
+    },
+    "Quels kanji veux-tu apprendre ?": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Quels kanji veux-tu apprendre ?" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Which kanji do you want to learn?" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "你想学哪些汉字？" } }
+      }
+    },
+    "Quelle grammaire veux-tu apprendre ?": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Quelle grammaire veux-tu apprendre ?" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Which grammar do you want to learn?" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "你想学哪些语法？" } }
+      }
+    },
+    "Reste %lld": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Reste %lld" } },
+        "en": { "stringUnit": { "state": "translated", "value": "%lld left" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "剩余 %lld" } }
+      }
+    },
+    "Découvrir": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Découvrir" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Discover" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "初识" } }
+      }
+    },
+    "Retrouver le sens": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Retrouver le sens" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Recall the meaning" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "回想意思" } }
+      }
+    },
+    "Retrouver le japonais": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Retrouver le japonais" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Recall the Japanese" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "回想日语" } }
+      }
+    },
+    "Tu peux l'écrire au Pencil pour mieux le retenir.": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Tu peux l'écrire au Pencil pour mieux le retenir." } },
+        "en": { "stringUnit": { "state": "translated", "value": "You can write it with the Pencil to remember it better." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "你可以用 Pencil 书写以加深记忆。" } }
+      }
+    },
+    "Qu'est-ce que ça veut dire ?": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Qu'est-ce que ça veut dire ?" } },
+        "en": { "stringUnit": { "state": "translated", "value": "What does it mean?" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "这是什么意思？" } }
+      }
+    },
+    "Comment ça se lit, et qu'est-ce que ça veut dire ?": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Comment ça se lit, et qu'est-ce que ça veut dire ?" } },
+        "en": { "stringUnit": { "state": "translated", "value": "How is it read, and what does it mean?" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "怎么读？是什么意思？" } }
+      }
+    },
+    "Dis-le ou écris-le en japonais.": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Dis-le ou écris-le en japonais." } },
+        "en": { "stringUnit": { "state": "translated", "value": "Say it or write it in Japanese." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "用日语说出来或写出来。" } }
+      }
+    },
+    "Dis-le en japonais.": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Dis-le en japonais." } },
+        "en": { "stringUnit": { "state": "translated", "value": "Say it in Japanese." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "用日语说出来。" } }
+      }
+    },
+    "À refaire": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "À refaire" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Again" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "再来一次" } }
+      }
+    },
+    "J'avais trouvé": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "J'avais trouvé" } },
+        "en": { "stringUnit": { "state": "translated", "value": "I knew it" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "我想起来了" } }
+      }
+    },
+    "%lld sur %lld du premier coup": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "%lld sur %lld du premier coup" } },
+        "en": { "stringUnit": { "state": "translated", "value": "%lld out of %lld on the first try" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "%lld / %lld 一次答对" } }
+      }
+    },
+    "À retravailler": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "À retravailler" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Needs work" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "需要加强" } }
+      }
+    },
+    "Retrouvé": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Retrouvé" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Recalled" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "已想起" } }
+      }
+    },
+    "Entraînement libre : tes révisions ne changent pas.": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Entraînement libre : tes révisions ne changent pas." } },
+        "en": { "stringUnit": { "state": "translated", "value": "Free practice: your reviews don't change." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "自由练习：你的复习不会改变。" } }
+      }
+    },
+    "Ajoutés à tes révisions, ils te seront redemandés au bon moment.": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Ajoutés à tes révisions, ils te seront redemandés au bon moment." } },
+        "en": { "stringUnit": { "state": "translated", "value": "Once added to your reviews, they will come back at the right time." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "加入复习后，会在合适的时候再次出现。" } }
+      }
+    },
+    "Reprendre mes erreurs": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Reprendre mes erreurs" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Redo my mistakes" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "重练错题" } }
+      }
+    },
+    "Terminer": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Terminer" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Finish" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "完成" } }
+      }
+    },
+    "Ajouter à mes révisions": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Ajouter à mes révisions" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Add to my reviews" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "加入我的复习" } }
+      }
+    },
     "Touche un mot pour son sens. La traduction du texte arrive après les questions.": {
       "localizations": {
         "fr": { "stringUnit": { "state": "translated", "value": "Touche un mot pour son sens. La traduction du texte arrive après les questions." } },
@@ -71,28 +533,6 @@
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "无法读取课程：%@" } }
       }
     },
-    "Listes": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Listes"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lists"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "列表"
-          }
-        }
-      }
-    },
     "Chercher une liste": {
       "localizations": {
         "fr": {
@@ -111,50 +551,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "查找列表"
-          }
-        }
-      }
-    },
-    "JLPT": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "JLPT"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "JLPT"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "JLPT"
-          }
-        }
-      }
-    },
-    "Kanji et nombres": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kanji et nombres"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kanji and numbers"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "汉字与数字"
           }
         }
       }
@@ -247,116 +643,6 @@
         }
       }
     },
-    "Mes listes épinglées": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mes listes épinglées"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "My pinned lists"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "我置顶的列表"
-          }
-        }
-      }
-    },
-    "%lld liste trouvée": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld liste trouvée"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld list found"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "找到 %lld 个列表"
-          }
-        }
-      }
-    },
-    "%lld listes trouvées": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld listes trouvées"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld lists found"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "找到 %lld 个列表"
-          }
-        }
-      }
-    },
-    "Montrer moins": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Montrer moins"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show less"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "收起"
-          }
-        }
-      }
-    },
-    "Voir les %lld autres": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Voir les %lld autres"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show %lld more"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "再显示 %lld 个"
-          }
-        }
-      }
-    },
     "%lld kanji": {
       "localizations": {
         "fr": {
@@ -375,138 +661,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld 个汉字"
-          }
-        }
-      }
-    },
-    "%lld points": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld points"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld points"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld 个语法点"
-          }
-        }
-      }
-    },
-    "Toutes les listes": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Toutes les listes"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "All lists"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "所有列表"
-          }
-        }
-      }
-    },
-    "Épinglée": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Épinglée"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pinned"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已置顶"
-          }
-        }
-      }
-    },
-    "Épingler": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Épingler"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pin"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "置顶"
-          }
-        }
-      }
-    },
-    "%@ · %lld dans tes révisions": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ · %2$lld dans tes révisions"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ · %2$lld in your reviews"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ · %2$lld 个在复习中"
-          }
-        }
-      }
-    },
-    "Apprendre les 5 suivants": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apprendre les 5 suivants"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Learn the next 5"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "学习接下来的 5 个"
           }
         }
       }
@@ -573,28 +727,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "英文"
-          }
-        }
-      }
-    },
-    "Aucun mot de cette liste n'est dans tes livres.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aucun mot de cette liste n'est dans tes livres."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No word from this list is in your books."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "此列表中没有你书里的单词。"
           }
         }
       }
@@ -6258,50 +6390,6 @@
         }
       }
     },
-    "%lld mots de tes manuels %@": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld mots de tes manuels %@"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld words from your %@ textbooks"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "你的 %2$@ 教材中的 %1$lld 个单词"
-          }
-        }
-      }
-    },
-    "%lld kanjis de tes manuels %@": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld kanjis de tes manuels %@"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld kanji from your %@ textbooks"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "你的 %2$@ 教材中的 %1$lld 个汉字"
-          }
-        }
-      }
-    },
     "Ordre du manuel": {
       "localizations": {
         "fr": {
@@ -6408,28 +6496,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "要找出教材中的单词，请安装日语分析器（设置 → AI 与页面文本 → 理解日语 → MeCab + UniDic）。"
-          }
-        }
-      }
-    },
-    "Les mots et les kanjis viennent de tes manuels : importe un manuel %@ déjà analysé, ou lance sa lecture.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Les mots et les kanjis viennent de tes manuels : importe un manuel %@ déjà analysé, ou lance sa lecture."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Words and kanji come from your textbooks: import an analysed %@ textbook, or start reading one."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "单词和汉字来自你的教材：请导入已分析的 %@ 教材，或开始识别。"
           }
         }
       }

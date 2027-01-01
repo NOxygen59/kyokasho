@@ -37,7 +37,9 @@ final class ReservedSentences: @unchecked Sendable {
 }
 
 /// Une fiche d'« Étudier » : leçon ou fiche de la liste, fiche complète d'une tournure, mot, kanji.
-enum StudyPlace: Hashable { case item(String), point(String), word(String), kanji(Character) }
+enum StudyPlace: Hashable { case item(String), point(String), word(String), kanji(Character), listed(StudyCatalogue.Entry) }
+/// L'accueil et ses portes ; les leçons ; la liste en cours d'une porte.
+enum StudyRoom: Hashable { case home, lessons, course(StudyDoor) }
 enum StudyScreen { case study, exam, base }
 enum LessonTab: String, CaseIterable { case understand, words, practice }
 
@@ -118,6 +120,7 @@ final class StudyLibrary: ObservableObject {
     var unknownLayouts: [StudyBook] { shelf.books.filter { $0.layout == nil } }
 
     // Où l'on en était, gardé le temps d'aller voir une page ou de réviser.
+    @Published var room = StudyRoom.home
     @Published var screen = StudyScreen.study { didSet { if screen != .study { cancelOpening() } } }
     /// Fiches ouvertes l'une depuis l'autre ; vide : l'écran propose la prochaine leçon.
     @Published var path: [StudyPlace] = [] { didSet { if path.last != opening?.place { cancelOpening() } } }
@@ -444,6 +447,8 @@ final class StudyLibrary: ObservableObject {
     /// `origin` : la leçon montrée d'office n'est pas dans le chemin ; sans elle, pas de bouton pour y revenir.
     func go(to place: StudyPlace, fresh: Bool = false, from origin: StudyPlace? = nil) {
         screen = .study
+        // Une fiche demandée depuis l'accueil ou un examen s'ouvre à côté des leçons.
+        if room == .home { room = .lessons }
         cancelOpening()
         if fresh { path = [] } else if path.isEmpty, let origin { path = [origin] }
         if path.last != place { path.append(place) }
@@ -471,6 +476,12 @@ final class StudyLibrary: ObservableObject {
     private func cancelOpening() {
         opening?.journey.cancel("etude_lecon")
         opening = nil
+    }
+
+    /// La leçon de ses manuels ouverte en dernier et pas finie ; sinon la prochaine à faire.
+    func resumed(_ level: String, _ grammar: GrammarModel) -> StudyItem? {
+        let started = GrammarBook.levels.flatMap { shelf.items[$0] ?? [] }.filter { $0.book != nil && status($0, grammar) == .started }
+        return started.max { (progress.lessons[$0.id]?.opened ?? .distantPast) < (progress.lessons[$1.id]?.opened ?? .distantPast) } ?? next(level, grammar)
     }
 
     /// Première leçon pas encore faite, dans l'ordre des livres.

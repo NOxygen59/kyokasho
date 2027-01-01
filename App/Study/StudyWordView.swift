@@ -10,7 +10,8 @@ import YomitanKit
 
 /// Un mot des leçons, ou un kanji : ce qu'il veut dire, et tout ce qui y mène.
 struct StudyWordView: StudyPage {
-    enum Subject: Hashable { case word(String), kanji(Character) }
+    /// `listed` : l'élément d'une liste toute faite, avec le sens de cette liste.
+    enum Subject: Hashable { case word(String), kanji(Character), listed(StudyCatalogue.Entry) }
     let subject: Subject
     let onOpenPage: (_ book: String, _ page: Int) -> Void
     let onAddCard: ((TermResult) -> String?)?
@@ -23,6 +24,8 @@ struct StudyWordView: StudyPage {
     @AppStorage("study.writing") private var writing = WritingPlace.folded
     @State private var looking: StudyLookup.Word?
     @State private var busy = false
+    /// L'élément d'une liste a déjà sa carte.
+    @State private var isAdded = false
     @State private var error: String?
 
     var body: some View {
@@ -30,10 +33,19 @@ struct StudyWordView: StudyPage {
             switch subject {
             case .word(let base): word(base)
             case .kanji(let character): kanji(character)
+            case .listed(let entry): if entry.isKanji, let character = entry.word.first { kanji(character, entry) } else { word(entry.word, entry) }
             }
             if let error { note(error) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        // Une liste amène des kanjis que ses manuels n'ont pas.
+        .task(id: words.loaded) {
+            switch subject {
+            case .word(let base): await words.complete(StudyLibrary.characters([base]), dictionary)
+            case .kanji(let character): await words.complete([character], dictionary); review.loadKeys([words.key(character)])
+            case .listed(let entry): await words.complete(StudyLibrary.characters([entry.word]), dictionary); await check(entry)
+            }
+        }
         .appSheet(item: $looking, size: .framed) { word in
             StudyLookup(text: word.text, dictionary: dictionary, onAddCard: onAddCard, shelf: BookShelf(app: app, open: onOpenPage))
                 .environmentObject(dictionary).environmentObject(review)
@@ -43,12 +55,13 @@ struct StudyWordView: StudyPage {
 
     // MARK: - Mot
 
-    @ViewBuilder private func word(_ base: String) -> some View {
-        let place = library.word(base), known = words.words[base], reading = known?.reading ?? place?.reading ?? ""
-        let meaning = known?.meaning ?? place?.meaning ?? "", accents = dictionary.downsteps(base, reading)
+    @ViewBuilder private func word(_ base: String, _ entry: StudyCatalogue.Entry? = nil) -> some View {
+        let place = library.word(base), known = words.words[base], reading = entry?.reading ?? known?.reading ?? place?.reading ?? ""
+        let meaning = entry?.meaning ?? known?.meaning ?? place?.meaning ?? "", accents = dictionary.downsteps(base, reading)
         writable {
             FuriganaWord(base, reading, size: 54, within: writing == .corner ? 340 : 480, dictionary, showsParticle: true)
                 .appContextMenu { Button { UIPasteboard.general.string = base } label: { Label("Copier", systemImage: "doc.on.doc") } }
+            inEnglish(entry)
             Text(verbatim: meaning).font(Atelier.font(20)).foregroundStyle(Atelier.textPrimary).multilineTextAlignment(.center)
             if !accents.isEmpty { Text(verbatim: intonation(reading.isEmpty ? base : reading, accents[0])).font(Atelier.font(13)).foregroundStyle(Atelier.textTertiary).multilineTextAlignment(.center) }
             if accents.count > 1 {
@@ -64,7 +77,8 @@ struct StudyWordView: StudyPage {
                 FlowLayout { ForEach(characters, id: \.self) { character in chip(String(character), words.kanji[character]?.meaning ?? "") { library.go(to: .kanji(character)) } } }
             }
         }
-        let sentences = library.sentences(with: base, limit: 3)
+        // Une phrase du manuel montrerait le sens courant, pas celui de la liste.
+        let sentences = entry?.hasOwnSense == true ? [] : library.sentences(with: base, limit: 3)
         if !sentences.isEmpty {
             section(String(localized: "Dans tes manuels")) {
                 VStack(alignment: .leading, spacing: 12) {
@@ -82,23 +96,30 @@ struct StudyWordView: StudyPage {
         }
         lessons(place?.lessons ?? [])
         HStack(spacing: 14) {
-            add(words.key(base, in: review.keys), isPossible: known != nil) { _ = try await words.addCards([base], from: nil, app, review) }
-            link(String(localized: "Fiche complète du dictionnaire")) { looking = .init(text: base) }
+            if let entry { add(entry) } else {
+                add(review.keys.contains(words.key(base, in: review.keys)), isPossible: known != nil) { _ = try await words.addCards([base], from: nil, app, review) }
+            }
+            if entry?.isWord != false { link(String(localized: "Fiche complète du dictionnaire")) { looking = .init(text: base) } }
+            else if let point = GrammarBook.shared.named(in: base).first { link(String(localized: "Fiche de grammaire")) { library.go(to: .point(point.id)) } }
         }
         .padding(.top, 22)
     }
 
     // MARK: - Kanji
 
-    @ViewBuilder private func kanji(_ character: Character) -> some View {
+    @ViewBuilder private func kanji(_ character: Character, _ entry: StudyCatalogue.Entry? = nil) -> some View {
         let place = library.kanji(character), known = words.kanji[character]
-        head(String(character), size: 78, [known?.on, known?.kun].compactMap { $0?.joined(separator: "・") }.filter { !$0.isEmpty }.joined(separator: "　／　"), known?.meaning ?? "")
-        section(String(localized: "Dans les mots de tes manuels")) {
-            FlowLayout { ForEach((place?.words ?? []).prefix(40), id: \.self) { base in chip(base, words.brief(base).meaning, reading: words.reading(base)) { library.go(to: .word(base)) } } }
+        head(String(character), size: 78, [known?.on, known?.kun].compactMap { $0?.joined(separator: "・") }.filter { !$0.isEmpty }.joined(separator: "　／　"), entry?.meaning ?? known?.meaning ?? "")
+        if let place, !place.words.isEmpty {
+            section(String(localized: "Dans les mots de tes manuels")) {
+                FlowLayout { ForEach(place.words.prefix(40), id: \.self) { base in chip(base, words.brief(base).meaning, reading: words.reading(base)) { library.go(to: .word(base)) } } }
+            }
         }
         lessons(place?.lessons ?? [])
         HStack(spacing: 14) {
-            add(words.key(character), isPossible: known != nil) { try await words.addCard(character, app, review) }
+            if let entry { add(entry) } else {
+                add(review.keys.contains(words.key(character)), isPossible: known != nil) { try await words.addCard(character, app, review) }
+            }
             link(String(localized: "Fiche complète du dictionnaire")) { looking = .init(text: String(character)) }
         }
         .padding(.top, 22)
@@ -144,15 +165,34 @@ struct StudyWordView: StudyPage {
         }
     }
 
-    @ViewBuilder private func add(_ key: String, isPossible: Bool, _ action: @escaping () async throws -> Void) -> some View {
-        if review.keys.contains(key) {
+    /// Une liste n'a parfois que l'anglais.
+    @ViewBuilder private func inEnglish(_ entry: StudyCatalogue.Entry?) -> some View {
+        if let entry, entry.french.isEmpty, !entry.english.isEmpty { Text("en anglais").font(Atelier.font(13)).foregroundStyle(Atelier.textTertiary) }
+    }
+
+    private func check(_ entry: StudyCatalogue.Entry) async {
+        do { isAdded = try await StudyKeys.all(review.store).contains(entry.mark) } catch { self.error = String(localized: "Liste illisible : \(error.localizedDescription)") }
+    }
+
+    private func add(_ entry: StudyCatalogue.Entry) -> some View {
+        add(isAdded, isPossible: true) {
+            try await words.addCards([entry], app, review)
+            await check(entry)
+        }
+    }
+
+    @ViewBuilder private func add(_ isAdded: Bool, isPossible: Bool, _ action: @escaping () async throws -> Void) -> some View {
+        if isAdded {
             Label("Déjà en révision", systemImage: "checkmark").font(Atelier.font(15, weight: .semibold)).foregroundStyle(Atelier.Tint.japanese).frame(minHeight: 44)
         } else if isPossible {
             Button("À réviser") {
                 busy = true
                 error = nil
                 Task {
-                    do { try await action() } catch { self.error = String(localized: "Ajout impossible : \(error.localizedDescription)") }
+                    do {
+                        try await action()
+                        StudyCourses.shared.cardAdded()
+                    } catch { self.error = String(localized: "Ajout impossible : \(error.localizedDescription)") }
                     busy = false
                 }
             }

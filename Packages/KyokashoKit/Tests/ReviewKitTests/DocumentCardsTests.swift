@@ -30,6 +30,18 @@ final class DocumentCardsTests: XCTestCase {
         XCTAssertEqual(try store.cards(sourceDocumentId: "d", query: "語599").count, 1)
     }
 
+    func testOnlyARememberedCardCountsAsLearned() throws {
+        let store = try ReviewStore.inMemory()
+        _ = try add(store, "山|やま", word: "山", reading: "やま", document: "d", page: 1, at: 1)
+        for (word, state) in [("川", MemoryState.new), ("空", .learning), ("海", .relearning)] {
+            var card = try add(store, "\(word)|", word: word, reading: "", document: "d", page: 1, at: 1)
+            card.state = state
+            try store.update(card)
+        }
+        XCTAssertEqual(try store.learnedKeys(), ["山|やま"])
+        XCTAssertEqual(try store.allKeys().count, 4)
+    }
+
     func testIndexExistsAfterMigration() throws {
         let store = try ReviewStore.inMemory()
         let indexes = try store.writer.read { try $0.indexes(on: "card").map(\.name) }

@@ -24,8 +24,6 @@ final class StudyWords: ObservableObject {
 
     @Published private(set) var words: [String: Word] = [:]
     @Published private(set) var kanji: [Character: Kanji] = [:]
-    /// Place de chaque mot dans l'ordre des kana.
-    private(set) var ranks: [String: Int] = [:]
     /// Clés d'une carte faite quand ce mot n'était connu qu'en kana.
     private var kanaKeys: [String: [String]] = [:]
     /// Change avec ce qui est chargé.
@@ -54,7 +52,7 @@ final class StudyWords: ObservableObject {
         let wanted = listed.map { (expression: $0.base, readingHint: $0.reading) }, characters = Set(indexes.flatMap(\.kanji).map(\.character))
         // Le mot français choisi par NOxygen59 passe avant celui des dictionnaires.
         let kept = Dictionary(FrenchWords.shared.words.values.map { ($0.sense.expression, $0.text) }, uniquingKeysWith: { first, _ in first })
-        let work = Task.detached(priority: .userInitiated) { () throws -> ([String: Word], [Character: Kanji], [String: Int]) in
+        let work = Task.detached(priority: .userInitiated) { () throws -> ([String: Word], [Character: Kanji]) in
             let own = Dictionary(grouping: listed, by: \.base).compactMapValues(StudyIndex.Word.merged).filter { !$0.value.meaning.isEmpty }
             var words = try database.lexiconWords(dictionaryIds: ids, expressions: wanted).mapValues { term in
                 // Le sens du livre de mots d'abord : c'est celui qu'il apprend.
@@ -68,18 +66,27 @@ final class StudyWords: ObservableObject {
                 try Task.checkCancellation()
                 kanji[character] = try Self.kanji(character, in: database, kanjiIds)
             }
-            let locale = Locale(identifier: "ja_JP"), kana = listed.map { (base: $0.base, kana: words[$0.base]?.reading ?? $0.reading) }.sorted { $0.kana.compare($1.kana, locale: locale) == .orderedAscending }
-            return (words, kanji, Dictionary(kana.enumerated().map { ($0.element.base, $0.offset) }, uniquingKeysWith: { first, _ in first }))
+            return (words, kanji)
         }
         do {
             let found = try await withTaskCancellationHandler { try await work.value } onCancel: { work.cancel() }
             // Un calcul abandonné ne remplace pas celui qui l'a suivi.
             guard !Task.isCancelled else { journey.cancel("etude_mots"); return }
-            (ranks, words, kanji) = (found.2, found.0, found.1)
+            (words, kanji) = found
             kanaKeys = StudyIndex.kanaSpellings(listed).mapValues { $0.flatMap { kana in [kana, ""].map { StudyCard.key(expression: kana, reading: $0) } } }
             loaded = key
             journey.succeed("etude_mots", counts: [DiagnosticCount("resultats", words.count)])
         } catch is CancellationError { journey.cancel("etude_mots") } catch { journey.fail("etude_mots", error) }
+    }
+
+    /// Les kanjis d'une liste toute faite, que ses manuels n'ont pas.
+    func complete(_ characters: [Character], _ dictionary: DictionaryModel) async {
+        let missing = characters.filter { kanji[$0] == nil }, ids = Self.kanjiDictionaries(dictionary)
+        guard !missing.isEmpty, let database = dictionary.database else { return }
+        do {
+            let found = try await Task.detached(priority: .userInitiated) { try missing.compactMap { character in try Self.kanji(character, in: database, ids).map { (character, $0) } } }.value
+            kanji.merge(found) { old, _ in old }
+        } catch { Diagnostics.failure("etude_mots", zone: .dictionnaire, error: error, documentId: nil, once: true) }
     }
 
     private nonisolated static func kanji(_ character: Character, in database: DictionaryDatabase, _ ids: [Int64]) throws -> Kanji? {
@@ -215,28 +222,6 @@ final class StudyWords: ObservableObject {
             _ = journey.fail("etude_cartes", error)
             throw error
         }
-    }
-
-    /// Ceux qui ont déjà leur carte.
-    nonisolated static func inReview(_ words: [(id: Int, word: String, reading: String, isKanji: Bool, ownSense: String)], _ store: ReviewStore) async throws -> Set<Int> {
-        try await Task.detached(priority: .userInitiated) {
-            let keys = try store.allKeys()
-            // Les lectures d'un kanji changent d'un dictionnaire à l'autre : sa carte se reconnaît à ses katakana ou à ses points, qu'un mot n'a pas.
-            let kanji = Set(keys.compactMap { key -> String? in
-                let parts = key.split(separator: "|", omittingEmptySubsequences: false)
-                guard parts.count == 2, parts[0].count == 1, parts[1].unicodeScalars.contains(where: { (0x30A1...0x30FB).contains($0.value) || $0 == "." }) else { return nil }
-                return String(parts[0])
-            })
-            return Set(words.filter { item in
-                if !item.ownSense.isEmpty { return keys.contains(StudyCard.key(expression: item.word, reading: item.reading, ownSense: item.ownSense)) }
-                if item.isKanji {
-                    // 峠 n'a que « とうげ » : sa carte ressemble à celle du mot.
-                    return kanji.contains(item.word) || keys.contains(StudyCard.key(expression: item.word, reading: item.reading))
-                }
-                let isKana = item.reading.isEmpty || item.reading == item.word
-                return (isKana ? ["", item.word] : [item.reading]).contains { keys.contains(StudyCard.key(expression: item.word, reading: $0)) }
-            }.map(\.id))
-        }.value
     }
 
     /// Le français des dictionnaires de l'iPad pour les mots que la liste n'a qu'en anglais.

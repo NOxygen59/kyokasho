@@ -12,7 +12,6 @@ import YomitanKit
 struct StudyReadyLessons: View {
     let catalogue: StudyCatalogue, list: StudyCatalogue.List
     @Binding var level: String
-    let onBack: () -> Void
 
     @State private var entries: [StudyCatalogue.Entry] = []
     @State private var opened: StudyCatalogue.Lesson?
@@ -38,7 +37,6 @@ struct StudyReadyLessons: View {
 
     private var rows: some View {
         VStack(alignment: .leading, spacing: 8) {
-            StudyBackButton(title: String(localized: "Toutes les listes"), action: onBack)
             Text(verbatim: list.name).font(Atelier.display(28)).foregroundStyle(Atelier.textPrimary)
             if hasLevels { HStack(spacing: 8) { ForEach(GrammarBook.levels, id: \.self) { value in StudyListPill(title: value, isOn: level == value) { level = value } } } }
             if let error { Text(verbatim: error).font(Atelier.font(14)).foregroundStyle(.red) }
@@ -218,7 +216,10 @@ private struct StudyReadyLesson: StudyPage {
     }
 
     private func check() async {
-        do { inReview = try await StudyWords.inReview(lesson.words.map { ($0.id, $0.word, $0.reading, false, "") }, review.store) } catch {
+        do {
+            let keys = try await StudyKeys.all(review.store)
+            inReview = Set(lesson.words.filter { keys.contains($0.mark) }.map(\.id))
+        } catch {
             self.error = String(localized: "Liste illisible : \(error.localizedDescription)")
         }
     }

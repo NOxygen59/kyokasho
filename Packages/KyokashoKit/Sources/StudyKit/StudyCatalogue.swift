@@ -21,6 +21,10 @@ public struct StudyCatalogue: Sendable {
         public let word: String, reading: String, level: String, isKanji: Bool
         /// Le sens anglais propre à cette liste (白, un plat), vide pour le sens courant.
         public let ownSense: String
+
+        public init(id: Int, word: String, reading: String, level: String = "", isKanji: Bool = false, ownSense: String = "") {
+            (self.id, self.word, self.reading, self.level, self.isKanji, self.ownSense) = (id, word, reading, level, isKanji, ownSense)
+        }
     }
 
     public struct Entry: Identifiable, Hashable, Sendable {
@@ -33,6 +37,11 @@ public struct StudyCatalogue: Sendable {
         /// Le sens est celui de cette liste (白, un plat), pas le sens courant du mot.
         public let hasOwnSense: Bool
         public var meaning: String { french.isEmpty ? english : french }
+
+        public init(id: Int, word: String, reading: String, french: String, english: String = "", level: String = "", isKanji: Bool = false, isWord: Bool = true, hasOwnSense: Bool = false) {
+            (self.id, self.word, self.reading, self.french, self.english, self.level) = (id, word, reading, french, english, level)
+            (self.isKanji, self.isWord, self.hasOwnSense) = (isKanji, isWord, hasOwnSense)
+        }
     }
 
     /// Un texte et les lectures à poser au-dessus. Écrit « {教室|きょうしつ}で » dans la base.
@@ -105,6 +114,25 @@ public struct StudyCatalogue: Sendable {
                 WHERE a.liste = ? ORDER BY a.ordre
                 """, arguments: [list.id])
                 .map { Mark(id: $0["ordre"], word: $0["ecriture"], reading: $0["lecture"] ?? "", level: $0["niveau"] ?? "", isKanji: $0["type"] == "kanji", ownSense: $0["en"] ?? "") }
+        }
+    }
+
+    /// Où sont ces écritures, par liste : la progression de toutes les listes se lit en une fois.
+    public func marks(of words: Set<String>) throws -> [Int64: [Mark]] {
+        guard !words.isEmpty else { return [:] }
+        return try queue.read { db in
+            var found: [Int64: [Mark]] = [:]
+            let rows = try Row.fetchCursor(db, sql: """
+                SELECT a.liste, a.ordre, a.type, a.ecriture, a.lecture, a.niveau, e.en FROM affichage a JOIN elements e ON e.liste = a.liste AND e.ordre = a.ordre
+                JOIN listes l ON l.id = a.liste WHERE l.filtre = 0
+                """)
+            while let row = try rows.next() {
+                let word: String = row["ecriture"]
+                guard words.contains(word) else { continue }
+                found[row["liste"], default: []].append(Mark(id: row["ordre"], word: word, reading: row["lecture"] ?? "", level: row["niveau"] ?? "",
+                                                             isKanji: row["type"] == "kanji", ownSense: row["en"] ?? ""))
+            }
+            return found
         }
     }
 

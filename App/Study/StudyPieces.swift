@@ -70,14 +70,25 @@ extension StudyPage {
 /// Une part de 0 à 1. Le nombre est toujours écrit à côté.
 struct StudyBar: View {
     let share: Double
+    /// À la suite, plus pâle : ce qui est commencé.
+    var started = 0.0
     var tint = Atelier.Tint.japanese
 
     var body: some View {
         GeometryReader { geo in
-            Capsule().fill(Atelier.surfaceHigh).overlay(alignment: .leading) { Capsule().fill(tint).frame(width: geo.size.width * CGFloat(share)) }
+            Capsule().fill(Atelier.surfaceHigh).overlay(alignment: .leading) {
+                HStack(spacing: 0) {
+                    Rectangle().fill(tint).frame(width: width(share, in: geo))
+                    Rectangle().fill(tint.opacity(0.4)).frame(width: width(started, in: geo))
+                }
+            }
+            .clipShape(Capsule())
         }
         .frame(height: 8).accessibilityHidden(true)
     }
+
+    /// Le premier mot d'une longue liste se voit déjà.
+    private func width(_ part: Double, in geo: GeometryProxy) -> CGFloat { part > 0 ? max(4, geo.size.width * CGFloat(min(1, part))) : 0 }
 }
 
 /// Un titre, une construction ou une explication, avec la lecture au-dessus de ses kanjis. Passe à la ligne entre deux mots.
@@ -285,5 +296,34 @@ struct StudyLookup: View {
         LookupPopup(session: session, added: review.keys, onAddCard: onAddCard, shelf: shelf, close: { dismiss() })
             .onAppear { session.start(text) }
             .task(id: session.currentTerms.map(\.id).joined(separator: ";")) { review.loadKeys(session.currentTerms.map(\.id)) }
+    }
+}
+
+struct StudyListPill: View {
+    let title: String, isOn: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(verbatim: title).font(Atelier.font(15, weight: .semibold)).padding(.horizontal, 16).frame(minHeight: 44)
+                .foregroundStyle(isOn ? Atelier.onAccentInk.opacity(0.85) : Atelier.textSecondary)
+                .background(isOn ? Atelier.Tint.japanese : Atelier.surfaceHigh, in: Capsule()).contentShape(Capsule())
+        }
+        .buttonStyle(.plain).accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
+/// Met un mot dans les révisions, ou dit qu'il y est.
+struct StudyAddButton: View {
+    let isAdded: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: isAdded ? "checkmark" : "plus").font(Atelier.font(17, weight: .semibold)).frame(width: 44, height: 44)
+                .foregroundStyle(isAdded ? Atelier.onAccentInk.opacity(0.85) : Atelier.Tint.japanese)
+                .background(isAdded ? Atelier.Tint.japanese : Atelier.surfaceHigh, in: Circle()).contentShape(Circle())
+        }
+        .buttonStyle(.plain).accessibilityLabel(isAdded ? String(localized: "Déjà en révision") : String(localized: "Ajouter aux révisions"))
     }
 }
