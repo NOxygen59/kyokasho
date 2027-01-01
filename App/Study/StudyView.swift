@@ -489,7 +489,7 @@ struct StudyView: View {
             var entries = try await Task.detached(priority: .userInitiated) { try catalogue.search(text) }.value
             guard !Task.isCancelled, let shown = found, shown.key == key else { return }
             // Seulement ce qui est déjà montré : あの « euh » n'est pas le あの de ses manuels, ni 生物 (なまもの) celui qui se lit せいぶつ.
-            let readings = Dictionary(shown.words.compactMap { base in words.words[base].map { (base, $0.reading) } }, uniquingKeysWith: { first, _ in first })
+            let readings = Dictionary(shown.words.map { ($0, words.reading($0)) }, uniquingKeysWith: { first, _ in first })
             let characters = Set(shown.kanji.map(String.init)), lessons = Set(shown.lessons.map { StudyPlace.item($0.id) })
             entries.removeAll { entry in
                 if entry.isKanji { return characters.contains(entry.word) }
