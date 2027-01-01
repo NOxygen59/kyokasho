@@ -108,6 +108,8 @@ private struct ClearBackdrop: ViewModifier {
             controller?.transitioningDelegate = QuickFade.shared
             host = controller
             clear()
+            settle()
+            DispatchQueue.main.async { [weak self] in self?.settle() }
         }
 
         override func layoutSubviews() {
@@ -116,6 +118,10 @@ private struct ClearBackdrop: ViewModifier {
         }
 
         func clear() { host?.viewIfLoaded?.backgroundColor = .clear }
+
+        /// La fenêtre est à sa place dès sa première image. iOS 16 garde son glissement par le bas, même refusé par la transaction
+        /// (`open`) : le cadre éclairé d'un appui long montait jusqu'à la vue touchée (son iPad, 01/01/2027).
+        private func settle() { host?.viewIfLoaded?.layer.removeAllAnimations() }
     }
 }
 
