@@ -24,7 +24,7 @@ class BookChatWiringTests(unittest.TestCase):
         self.assertIn("if request.truncated && !refused {", send)
         self.assertIn("request.missing", send)
         # Revue Codex B1 : une question qui nomme des pages ne tombe jamais dans la recherche libre.
-        self.assertIn("if request.explicit {", KNOWLEDGE)
+        self.assertIn("if request.explicit { return (BookSearch([]), DocumentKnowledge.passages(for: document, request: request)) }", send)
         self.assertIn("!request.explicit && (passages.first?.score ?? 0) < 2", send)
 
     def test_thread_is_always_kept_in_a_conversation(self):

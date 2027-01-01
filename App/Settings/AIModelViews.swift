@@ -1053,9 +1053,12 @@ struct QwenChatView: View {
                     // (avant, seules six formules de relance le donnaient : « et le sol ? » repartait de zéro).
                     let previous = Array(messages.dropLast(2).suffix(2))
                     let request = DocumentKnowledge.pageRequest(prompt, document: document)
-                    var passages = await Task.detached(priority: .userInitiated) {
-                        DocumentKnowledge.passages(for: document, question: prompt, japaneseTerms: "")
+                    let (book, first) = await Task.detached(priority: .userInitiated) { () -> (BookSearch, [DocumentKnowledge.Passage]) in
+                        if request.explicit { return (BookSearch([]), DocumentKnowledge.passages(for: document, request: request)) }
+                        let book = DocumentKnowledge.search(document)
+                        return (book, DocumentKnowledge.passages(in: book, query: prompt))
                     }.value
+                    var passages = first
                     // Revue Codex B4 : chaque attente peut finir après « Arrêter » ; jamais de succès après un arrêt.
                     try Task.checkCancellation()
                     if !request.explicit && (passages.first?.score ?? 0) < 2 {
@@ -1081,7 +1084,7 @@ struct QwenChatView: View {
                         // P-24 : avec la réflexion, seuls les mots-clés écrits après elle servent à chercher.
                         let searchTerms = String(answerPart(terms).prefix(120))
                         passages = await Task.detached(priority: .userInitiated) {
-                            DocumentKnowledge.passages(for: document, question: prompt, japaneseTerms: searchTerms)
+                            DocumentKnowledge.passages(in: book, query: prompt + " " + searchTerms)
                         }.value
                         try Task.checkCancellation()
                     }
