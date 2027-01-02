@@ -454,8 +454,8 @@ struct StudyView: View {
         }
     }
 
-    /// Ce que la recherche lit : elle repart quand le texte, la base ou les dictionnaires changent.
-    private var searchKey: String { isSearching ? "\(search)|\(library.shelf.revision)|\(words.loaded)" : "" }
+    /// Ce que la recherche lit : elle repart quand le texte, la base, les dictionnaires ou les listes changent.
+    private var searchKey: String { isSearching ? "\(search)|\(library.shelf.revision)|\(words.loaded)|\(courses.catalogue != nil)" : "" }
 
     /// Hors du fil de l'écran : comparer le texte à toute la base bloquait chaque lettre tapée. La lettre suivante abandonne la recherche en cours.
     nonisolated private static func find(_ text: String, _ shelf: StudyLibrary.Shelf, _ words: [String: StudyWords.Word], _ kanji: [Character: StudyWords.Kanji]) async -> Found {

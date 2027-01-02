@@ -39,6 +39,17 @@ final class LocalWordTests: XCTestCase {
         for id in [ModelSpec.ovisocr2.id, ModelSpec.glmocr.id] { XCTAssertFalse(TextModel.reads(root.appendingPathComponent(id)), id) }
     }
 
+    /// Un en-tête abîmé est refusé, sans arrêt de l'app.
+    func testDamagedGemmaFileIsRefused() throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: file) }
+        for (shape, at) in [("[262144,1344]", "[0,-9223372036854775808]"), ("[9223372036854775807,9223372036854775807]", "[0,8]"), ("[262144,1344]", "[0,1409286144]")] {
+            let header = Data(#"{"a.embed_tokens_per_layer.weight":{"dtype":"U32","shape":\#(shape),"data_offsets":\#(at)}}"#.utf8)
+            try (withUnsafeBytes(of: UInt64(header.count).littleEndian) { Data($0) } + header + Data(count: 16)).write(to: file)
+            XCTAssertThrowsError(try PerLayerTable(file: file), shape + at)
+        }
+    }
+
     /// Gemma 4 par le moteur du chat : `KYOKASHO_GEMMA` = dossier des modèles qui contient `gemma4e4bheretic`.
     func testInstalledGemmaChat() async throws {
         guard let root = ProcessInfo.processInfo.environment["KYOKASHO_GEMMA"] else { throw XCTSkip("Gemma 4 requis") }

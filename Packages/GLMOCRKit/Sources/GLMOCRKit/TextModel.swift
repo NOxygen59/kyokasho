@@ -19,7 +19,7 @@ enum TextModel {
 
     static func load(_ configuration: ModelConfiguration) async throws -> ModelContainer {
         // Sans la partie image du modèle (0,7 Go chez Qwen3.5), que personne n'appelle.
-        let gemma = configuration.name.hasSuffix(ModelSpec.gemma4e4bheretic.id)
+        let gemma = configuration.name.split(separator: "/").last.map(String.init) == ModelSpec.gemma4e4bheretic.id
         let container = gemma ? try await withError { try await GemmaModel.load(configuration) }
             : try await LLMModelFactory.shared.loadContainer(from: LocalOnly(), using: TransformersTokenizerLoader(), configuration: configuration)
         try await withError { try await container.perform { context in

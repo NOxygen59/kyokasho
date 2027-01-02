@@ -44,7 +44,8 @@ enum GemmaModel {
 /// Table « par couche » de Gemma 4, lue mot par mot dans le fichier du modèle : 6 Ko par mot.
 final class PerLayerTable: Embedding {
     private struct Part { let start: UInt64, row: Int, type: DType }
-    private let handle: FileHandle, parts: [Part], words: Int
+    private static let words = 262_144
+    private let handle: FileHandle, parts: [Part]
 
     init(file: URL) throws {
         handle = try FileHandle(forReadingFrom: file)
@@ -53,16 +54,14 @@ final class PerLayerTable: Embedding {
         let size = (try handle.read(upToCount: 8) ?? Data()).reversed().reduce(UInt64(0)) { $0 << 8 | UInt64($1) }
         guard size > 0, size < 50_000_000, size + 8 < end,
               let header = try JSONSerialization.jsonObject(with: handle.read(upToCount: Int(size)) ?? Data()) as? [String: Any] else { throw CocoaError(.fileReadCorruptFile) }
-        var words: Set<Int> = []
-        parts = try [("weight", ["U32": (DType.uint32, 4)]), ("scales", ["BF16": (.bfloat16, 2), "F16": (.float16, 2)]), ("biases", ["BF16": (.bfloat16, 2), "F16": (.float16, 2)])].map { name, types in
+        // Dimensions de Gemma 4 E4B en 4 bits, et rien d'autre : un fichier abîmé est refusé, sans calcul sur ses nombres.
+        parts = try [("weight", 1_344, ["U32": DType.uint32]), ("scales", 168, ["BF16": .bfloat16, "F16": .float16]), ("biases", 168, ["BF16": .bfloat16, "F16": .float16])].map { name, columns, types in
             guard let entry = header.first(where: { $0.key.hasSuffix("embed_tokens_per_layer." + name) })?.value as? [String: Any],
-                  let shape = entry["shape"] as? [Int], shape.count == 2, shape.allSatisfy({ $0 > 0 }), let at = entry["data_offsets"] as? [Int], at.count == 2, at[0] >= 0,
-                  let type = (entry["dtype"] as? String).flatMap({ types[$0] }), at[1] - at[0] == shape[0] * shape[1] * type.1, 8 + size + UInt64(at[1]) <= end else { throw CocoaError(.fileReadCorruptFile) }
-            words.insert(shape[0])
-            return Part(start: 8 + size + UInt64(at[0]), row: shape[1] * type.1, type: type.0)
+                  entry["shape"] as? [Int] == [Self.words, columns], let type = (entry["dtype"] as? String).flatMap({ types[$0] }),
+                  let at = entry["data_offsets"] as? [Int], at.count == 2, at[0] >= 0, at[1] >= at[0], at[1] - at[0] == Self.words * columns * type.size,
+                  8 + size + UInt64(at[1]) <= end else { throw CocoaError(.fileReadCorruptFile) }
+            return Part(start: 8 + size + UInt64(at[0]), row: columns * type.size, type: type)
         }
-        guard words.count == 1, parts[0].row == parts[1].row * 16, parts[1].row == parts[2].row else { throw CocoaError(.fileReadCorruptFile) }
-        self.words = words.first!
         super.init(weight: MLXArray.zeros([1], dtype: .float16))
     }
 
@@ -73,7 +72,7 @@ final class PerLayerTable: Embedding {
         let read = parts.map { part in
             var bytes = Data(count: ids.count * part.row)
             bytes.withUnsafeMutableBytes { buffer in
-                for (place, id) in ids.enumerated() where id >= 0 && Int(id) < words {
+                for (place, id) in ids.enumerated() where id >= 0 && Int(id) < Self.words {
                     // Une lecture ratée laisse des zéros ; le fichier, déjà ouvert, reste lisible même effacé.
                     _ = pread(handle.fileDescriptor, buffer.baseAddress! + place * part.row, part.row, off_t(part.start) + off_t(id) * off_t(part.row))
                 }

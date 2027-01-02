@@ -779,7 +779,7 @@ struct QwenChatView: View {
     /// Rend l'avis à montrer si la longueur maximale a coupé la réponse ou la réflexion.
     private func receive(_ stream: AsyncThrowingStream<String, Error>, into index: Int) async throws -> String? {
         // Relevé au départ : les réglages peuvent changer « Réflexion » pendant la réponse.
-        let thinks = thinkingOn
+        let thinks = thinkingOn, gemma = selectedSpec.id == ModelSpec.gemma4e4bheretic.id
         if thinks { messages[index].text += ChatThinking.start }
         // Écrit huit fois par seconde au plus : chaque ajout remet en page toute la réponse, réflexion comprise.
         var pending = "", shown = Date()
@@ -792,7 +792,7 @@ struct QwenChatView: View {
         do {
             // La marque « pas de réponse » ne peut venir que de l'app : ôtée de tout ce qu'écrit le modèle (revue Codex P-24, passage 5).
             for try await chunk in stream {
-                pending += ChatThinking.unified(chunk).replacingOccurrences(of: ChatThinking.appMark, with: "")
+                pending += (gemma ? ChatThinking.unified(chunk) : chunk).replacingOccurrences(of: ChatThinking.appMark, with: "")
                 guard Date().timeIntervalSince(shown) > 0.12 else { continue }
                 messages[index].text += pending
                 pending = ""

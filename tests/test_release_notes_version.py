@@ -27,11 +27,11 @@ class ReleaseNotesVersionTests(unittest.TestCase):
                                 f"ReleaseNotes.current ({self.current}) est plus ancien que la version {self.marketing}")
 
     def test_installed_version_has_notes(self):
-        versions = re.findall(r'ReleaseNotes\("(\d+\.\d+\.\d+)"', INTRO.read_text() + HISTORY.read_text())
+        versions = re.findall(r'ReleaseNotes\("(\d+\.\d+(?:\.\d+)?)"', INTRO.read_text() + HISTORY.read_text())
         self.assertIn(self.marketing, versions, f"aucune note pour la version {self.marketing}")
 
     def test_versions_are_not_repeated(self):
-        versions = re.findall(r'ReleaseNotes\("(\d+\.\d+\.\d+)"', INTRO.read_text() + HISTORY.read_text())
+        versions = re.findall(r'ReleaseNotes\("(\d+\.\d+(?:\.\d+)?)"', INTRO.read_text() + HISTORY.read_text())
         self.assertEqual(len(versions), len(set(versions)))
 
     def test_package_script_refuses_a_version_without_notes(self):
