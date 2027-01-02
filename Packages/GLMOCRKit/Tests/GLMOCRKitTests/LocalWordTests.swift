@@ -2,6 +2,8 @@
 // Copyright (c) 2026 NOxygen59
 #if os(macOS)
 import Foundation
+import MLX
+import ReaderCore
 import OCRKit
 import XCTest
 @testable import GLMOCRKit
@@ -33,8 +35,35 @@ final class LocalWordTests: XCTestCase {
 
     func testOnlyTextModelsSkipTheImageLoader() {
         let root = URL(fileURLWithPath: "/modeles")
-        for id in [ModelSpec.qwen35chat4b.id, ModelSpec.hymt3.id, "local-essai"] { XCTAssertTrue(TextModel.reads(root.appendingPathComponent(id)), id) }
+        for id in [ModelSpec.qwen35chat4b.id, ModelSpec.hymt3.id, "local-essai", ModelSpec.gemma4e4bheretic.id] { XCTAssertTrue(TextModel.reads(root.appendingPathComponent(id)), id) }
         for id in [ModelSpec.ovisocr2.id, ModelSpec.glmocr.id] { XCTAssertFalse(TextModel.reads(root.appendingPathComponent(id)), id) }
+    }
+
+    /// Gemma 4 par le moteur du chat : `KYOKASHO_GEMMA` = dossier des modèles qui contient `gemma4e4bheretic`.
+    func testInstalledGemmaChat() async throws {
+        guard let root = ProcessInfo.processInfo.environment["KYOKASHO_GEMMA"] else { throw XCTSkip("Gemma 4 requis") }
+        for thinks in [false, true] {
+            let chat = QwenChat(store: ModelStore(root: URL(fileURLWithPath: root)), model: .gemma4e4bheretic)
+            var settings = AIChatSettings()
+            settings.thinking = thinks
+            settings.temperature = 0
+            MLX.GPU.resetPeakMemory()
+            var start = Date()
+            try await chat.start(history: [], settings: settings)
+            print("GEMMA chargé en \(-start.timeIntervalSinceNow) s, poids \(MLX.GPU.activeMemory / 1_000_000) Mo")
+            for question in ["Que veut dire 天井 et comment ça se lit ? Une phrase.", "Et 野縁, dans un plafond ? Une phrase."] {
+                var text = thinks ? ChatThinking.start : "", parts = 0
+                start = Date()
+                for try await chunk in chat.stream(question) { text += ChatThinking.unified(chunk); parts += 1 }
+                let split = ChatThinking.split(text)
+                print("GEMMA réflexion \(thinks), \(parts) morceaux en \(-start.timeIntervalSinceNow) s\nPENSE : \(split.thinking ?? "rien")\nRÉPONSE : \(split.answer)")
+                XCTAssertTrue(split.thinkingDone)
+                XCTAssertFalse(split.answer.isEmpty)
+                for mark in ["<|", "|>", "<think>", "</think>"] { XCTAssertFalse((split.answer + (split.thinking ?? "")).contains(mark), mark) }
+            }
+            print("GEMMA pic \(MLX.GPU.peakMemory / 1_000_000) Mo")
+            await chat.stop()
+        }
     }
 
     func testInstalledPageTranslator() async throws {

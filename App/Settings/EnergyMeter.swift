@@ -74,7 +74,7 @@ final class EnergyMeter {
     private func loadedModels(_ status: AIModelStatus) -> String {
         guard let loaded = status.loaded else { return "" }
         let specs: [(ModelSpec, String)] = [(.ovisocr2, "OvisOCR2"), (.glmocr, "GLM-OCR"),
-                                            (.qwen35chat4b, "Qwen3.5"), (.hymt3, "Hy-MT3"),
+                                            (.qwen35chat4b, "Qwen3.5"), (.gemma4e4bheretic, "Gemma 4"), (.hymt3, "Hy-MT3"),
                                             (.ovisocr3, "OvisOCR3"), (.paddleocrvl, "PaddleOCR-VL")]
             // Modèles importés (PLAN-MODLOC-001, E3) : jamais nommés dans le relevé (PLAN-DIAG-001, DEC-01).
             + LocalModels.specs().map { ($0, "modèle importé") }

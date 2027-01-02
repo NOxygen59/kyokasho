@@ -1610,7 +1610,7 @@ struct LibraryView: View {
 
     /// Un modèle de chat est là : officiel ou importé (revue R2 MODLOC E3, n°1).
     private var chatModelInstalled: Bool {
-        ModelStore.shared.isInstalled(.qwen35chat4b) || !LocalModels.specs().isEmpty
+        ModelStore.shared.isInstalled(.qwen35chat4b) || ModelStore.shared.isInstalled(.gemma4e4bheretic) || !LocalModels.specs().isEmpty
     }
 
     @ViewBuilder

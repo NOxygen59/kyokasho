@@ -65,21 +65,26 @@ struct AIKitsSections<Reading: View, Translation: View>: View {
         }
         if ownerUnlocked {
             Section {
-                NavigationLink { AIModelDetailView(spec: .qwen35chat4b) } label: {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(verbatim: "Qwen3.5-4B").font(.body.weight(.semibold))
-                            Text("Le même que pour traduire : rien de plus à télécharger.").font(.footnote).foregroundStyle(.secondary)
-                        }
-                        Spacer(minLength: 8)
-                        if downloads.installed.contains(ModelSpec.qwen35chat4b.id) {
-                            HStack(spacing: 5) { Image(systemName: "checkmark"); Text("Prêt") }.font(.footnote).foregroundStyle(.green)
-                        } else {
-                            Text("Pas installé").font(.footnote).foregroundStyle(.secondary)
-                        }
-                    }
-                }
+                chatModel(.qwen35chat4b, "Qwen3.5-4B") { Text("Le même que pour traduire : rien de plus à télécharger.") }
+                chatModel(.gemma4e4bheretic, "Gemma 4 E4B Heretic") { Text("Meilleur en japonais aux essais, mais plus lourd. Il se télécharge depuis le menu des modèles du chat.") }
             } header: { Label("Discuter", systemImage: "bubble.left.and.bubble.right") }
+        }
+    }
+
+    private func chatModel(_ spec: ModelSpec, _ name: String, detail: () -> Text) -> some View {
+        NavigationLink { AIModelDetailView(spec: spec) } label: {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: name).font(.body.weight(.semibold))
+                    detail().font(.footnote).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 8)
+                if downloads.installed.contains(spec.id) {
+                    HStack(spacing: 5) { Image(systemName: "checkmark"); Text("Prêt") }.font(.footnote).foregroundStyle(.green)
+                } else {
+                    Text("Pas installé").font(.footnote).foregroundStyle(.secondary)
+                }
+            }
         }
     }
 

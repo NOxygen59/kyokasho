@@ -30,7 +30,7 @@ Textes des licences : [LICENSES/](LICENSES/) ; attributions complètes : [THIRD_
 
 ## Versions
 
-Dernière version publiée : **[1.8.6](https://github.com/NOxygen59/kyokasho/releases/tag/v1.8.6)**. En essai : 1.9.3.
+Dernière version publiée : **[1.8.6](https://github.com/NOxygen59/kyokasho/releases/tag/v1.8.6)**. En essai : 2.0.
 Toutes les versions : [docs/releases](docs/releases/README.md).
 
 ## Fonctions

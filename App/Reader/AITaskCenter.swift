@@ -168,6 +168,7 @@ final class AITaskCenter: ObservableObject {
         case ModelSpec.glmocr.id: return "GLM-OCR"
         case ModelSpec.hymt3.id: return "Hy-MT3"
         case ModelSpec.qwen35chat4b.id: return "Qwen3.5"
+        case ModelSpec.gemma4e4bheretic.id: return "Gemma 4"
         default: return LocalModels.name(id) ?? id
         }
     }
@@ -337,7 +338,8 @@ struct AITaskPill: View {
             (ModelSpec.ovisocr2, String(localized: "Lecture IA")),
             (ModelSpec.glmocr, "GLM-OCR"),
             (ModelSpec.hymt3, "Hy-MT3"),
-            (ModelSpec.qwen35chat4b, "Qwen3.5")
+            (ModelSpec.qwen35chat4b, "Qwen3.5"),
+            (ModelSpec.gemma4e4bheretic, "Gemma 4")
         ] + LocalModels.specs().map { ($0, $0.title) }).compactMap { spec, name in
             // Une seule pastille pour le kit de lecture, quel que soit son modèle du moment.
             let folders = (spec.id == ModelSpec.ovisocr2.id ? [spec] + ModelSpec.duoModels : [spec]).map(ModelStore.shared.directory)

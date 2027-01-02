@@ -36,9 +36,9 @@ class OwnerModeWiringTests(unittest.TestCase):
         self.assertIn(".hymt3, .qwen35chat4b,", settings)
         models = self.read("Settings/AIModelViews.swift")
         self.assertIn("if ownerUnlocked, chats {", models)
-        # Recette 1.5.8 (3.3) : un modèle importé a sa page et son lien de chat, mode propriétaire ouvert.
-        self.assertIn("|| LocalModels.isLocal(spec.id) }", models)
-        self.assertIn("(ownerUnlocked ? LocalModels.specs() : [])", self.read("Settings/SettingsView.swift"))
+        # Recette 1.5.8 (3.3) : un modèle importé a sa page et son lien de chat, mode propriétaire ouvert ; Gemma 4 aussi (02/01/2027).
+        self.assertIn("private var chats: Bool { ModelSpec.isQwen35Family(spec.id) }", models)
+        self.assertIn("(ownerUnlocked ? [.gemma4e4bheretic] + LocalModels.specs() : [])", self.read("Settings/SettingsView.swift"))
         for path in ["Library/LibraryView.swift", "Study/StudyPanel.swift", "Settings/SettingsView.swift",
                      "Settings/AIModelViews.swift"]:
             self.assertIn(KEY, self.read(path), path)

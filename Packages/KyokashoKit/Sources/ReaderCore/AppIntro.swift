@@ -147,14 +147,17 @@ public struct ReleaseNotes: Equatable, Sendable, Identifiable {
 
     /// La version en cours de préparation : seulement ce qu'elle change (décision de NOxygen59 du 04/11/2026). C'est
     /// elle que montre la fenêtre « Nouveautés » ; les versions précédentes vont dans `ReleaseHistory`.
-    public static let current = ReleaseNotes("1.9.3", "2026-12-31", published: false, String(localized: "Écrire pendant les révisions", bundle: .main), added: [
-            String(localized: "Cartes : « Écrire », en bas à gauche, ouvre une case pour écrire à la main, et une fenêtre en donne deux. À l'étape de l'écriture, la case est déjà sur la carte. Ce que tu écris reste visible avec la réponse.", bundle: .main),
-            String(localized: "Fiche d'un mot : les traductions de l'IA de l'iPad ont leur propre cadre sous le dictionnaire, avec un point par traduction.", bundle: .main),
+    public static let current = ReleaseNotes("2.0", "2027-01-02", published: false, String(localized: "Un nouvel Étudier", bundle: .main), added: [
+            String(localized: "Étudier : un seul accueil avec trois portes, mots, kanji et grammaire. « Changer de liste » montre toutes les listes, avec ta progression, et « Apprendre » lance une séance.", bundle: .main),
+            String(localized: "Chercher dans Étudier fouille aussi les listes.", bundle: .main),
+            String(localized: "Leçons, examens et cartes : « Traduire » utilise l'IA de l'iPad, sous la réponse, et garde la traduction.", bundle: .main),
+            String(localized: "Chat : les mots japonais demandés sont cherchés dans le dictionnaire avant la réponse.", bundle: .main),
+            String(localized: "Accueil : « Modifier le texte » d'une note, sans ouvrir le livre.", bundle: .main),
         ], fixed: [
-            String(localized: "Thèmes : correction d'un arrêt de l'app au choix d'un thème.", bundle: .main),
-            String(localized: "Lecteur : toucher une page n'ouvre plus le menu d'un livre de l'accueil.", bundle: .main),
-            String(localized: "Notes : une note modifiée à la fois dans sa fenêtre et dans le panneau garde sa dernière version.", bundle: .main),
-            String(localized: "Fenêtres : le chat, les réglages, les flèches du clavier et la taille du texte ne se gênent plus entre eux.", bundle: .main),
+            String(localized: "IA : le chat et la traduction prennent moins de mémoire et lisent ta question plus vite.", bundle: .main),
+            String(localized: "Chat du livre : il trouve plus souvent la bonne page.", bundle: .main),
+            String(localized: "Appui long : l'élément touché se soulève et son menu sort de lui.", bundle: .main),
+            String(localized: "Voix : elle s'arrête quand tu fermes le chat, le traducteur ou l'essai de voix.", bundle: .main),
         ])
 
     /// Notes de `version` (« 1.3.2 », sans le numéro de build) : la version elle-même, jamais une build de test.

@@ -10,7 +10,7 @@ import SwiftUI
 /// généraux ont les leurs (`ai.chat.general.<modèle>`) : une consigne faite pour les livres ne s'y applique pas.
 enum AIChatSettingsStore {
     /// Modèles officiels puis modèles importés (PLAN-MODLOC-001, E3).
-    static var models: [ModelSpec] { [.qwen35chat4b] + LocalModels.specs() }
+    static var models: [ModelSpec] { [.qwen35chat4b] + LocalModels.specs() + [.gemma4e4bheretic] }
 
     private static func key(_ modelID: String, _ general: Bool) -> String { "ai.chat.\(general ? "general." : "")\(modelID)" }
 
@@ -29,7 +29,7 @@ enum AIChatSettingsStore {
     }
 
     static func name(_ modelID: String) -> String {
-        LocalModels.name(modelID) ?? String(localized: "Qwen3.5 4B")
+        LocalModels.name(modelID) ?? (modelID == ModelSpec.gemma4e4bheretic.id ? "Gemma 4 E4B Heretic" : String(localized: "Qwen3.5 4B"))
     }
 }
 

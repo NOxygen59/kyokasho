@@ -9,6 +9,16 @@ import Foundation
 /// développeur.
 enum ReleaseHistory {
     static let past: [ReleaseNotes] = [
+        // Candidate 1.9.3 (151), non publiée, essayée le 01/01/2027.
+        ReleaseNotes("1.9.3", "2026-12-31", published: false, String(localized: "Écrire pendant les révisions", bundle: .main), added: [
+                String(localized: "Cartes : « Écrire », en bas à gauche, ouvre une case pour écrire à la main, et une fenêtre en donne deux. À l'étape de l'écriture, la case est déjà sur la carte. Ce que tu écris reste visible avec la réponse.", bundle: .main),
+                String(localized: "Fiche d'un mot : les traductions de l'IA de l'iPad ont leur propre cadre sous le dictionnaire, avec un point par traduction.", bundle: .main),
+            ], fixed: [
+                String(localized: "Thèmes : correction d'un arrêt de l'app au choix d'un thème.", bundle: .main),
+                String(localized: "Lecteur : toucher une page n'ouvre plus le menu d'un livre de l'accueil.", bundle: .main),
+                String(localized: "Notes : une note modifiée à la fois dans sa fenêtre et dans le panneau garde sa dernière version.", bundle: .main),
+                String(localized: "Fenêtres : le chat, les réglages, les flèches du clavier et la taille du texte ne se gênent plus entre eux.", bundle: .main),
+            ]),
         // Candidate 1.9.2 (150), non publiée, essayée le 31/12.
         ReleaseNotes("1.9.2", "2026-12-31", published: false, String(localized: "Nouvelles cartes, lecteur plus sûr", bundle: .main), added: [
                 String(localized: "Cartes : une seule grande carte, un seul sens au dos, le reste derrière « Plus ». La question suit ta mémoire : reconnaître le mot, puis le lire dans sa phrase, puis l'écrire à la main.", bundle: .main),

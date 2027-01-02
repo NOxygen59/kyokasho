@@ -21,6 +21,11 @@ public enum ChatThinking {
     /// Ouverture de réflexion écrite par l'app devant la sortie du modèle.
     public static let start = appMark + open
 
+    /// Gemma 4 écrit `<|channel>thought … <channel|>` là où Qwen3.5 écrit `<think> … </think>` : mêmes balises pour la suite.
+    public static func unified(_ chunk: String) -> String {
+        chunk.replacingOccurrences(of: "<|channel>", with: open).replacingOccurrences(of: "<channel|>", with: close)
+    }
+
     public struct Parts: Equatable, Sendable {
         /// Réflexion, `nil` s'il n'y en a pas (ou si elle est vide).
         public let thinking: String?
@@ -34,7 +39,12 @@ public enum ChatThinking {
         guard body.hasPrefix(start) else { return Parts(thinking: nil, answer: text, thinkingDone: true) }
         body = body.dropFirst(start.count).drop(while: \.isWhitespace)
         // Un modèle qui répète la balise du gabarit ne la fait pas apparaître dans la réflexion.
-        while body.hasPrefix(open) { body = body.dropFirst(open.count).drop(while: \.isWhitespace) }
+        while body.hasPrefix(open) {
+            body = body.dropFirst(open.count)
+            // Le canal de Gemma 4 commence par son nom.
+            if body.hasPrefix("thought\n") { body = body.dropFirst("thought".count) }
+            body = body.drop(while: \.isWhitespace)
+        }
         guard let end = body.range(of: close) else {
             let thinking = body.trimmingCharacters(in: .whitespacesAndNewlines)
             return Parts(thinking: thinking.isEmpty ? nil : thinking, answer: "", thinkingDone: false)

@@ -6,6 +6,11 @@ import XCTest
 
 /// P-24 : réflexion séparée de la réponse ; chaque message porte ses balises (revue Codex du passage 1).
 final class ChatThinkingTests: XCTestCase {
+    func testGemmaChannel() {
+        let text = ChatThinking.start + ["<|channel>", "thought", "\nJe cherche.", "<channel|>", "Réponse."].map(ChatThinking.unified).joined()
+        XCTAssertEqual(ChatThinking.split(text), .init(thinking: "Je cherche.", answer: "Réponse.", thinkingDone: true))
+    }
+
     func testThinkingThenAnswer() {
         let parts = ChatThinking.split(ChatThinking.start + "Je compte les pages.\n</think>\n\nIl y a 3 pages.")
         XCTAssertEqual(parts, .init(thinking: "Je compte les pages.", answer: "Il y a 3 pages.", thinkingDone: true))

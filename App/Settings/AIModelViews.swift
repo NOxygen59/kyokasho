@@ -21,9 +21,9 @@ struct AIModelDetailView: View {
     @State private var journal: [String] = []
 
     /// Modèles MLX (chargés en mémoire du GPU) ; les autres (ONNX) s'ouvrent à la demande.
-    private var isMLX: Bool { ([ModelSpec.glmocr, .ovisocr2] + ModelSpec.duoModels + PageTranslator.models).contains { $0.id == spec.id } || LocalModels.isLocal(spec.id) }
-    /// Modèles qui discutent : Qwen3.5 et les modèles importés (recette 1.5.8, 3.3).
-    private var chats: Bool { spec.id == ModelSpec.qwen35chat4b.id || LocalModels.isLocal(spec.id) }
+    private var isMLX: Bool { ([ModelSpec.glmocr, .ovisocr2] + ModelSpec.duoModels + PageTranslator.models).contains { $0.id == spec.id } || ModelSpec.isQwen35Family(spec.id) }
+    /// Modèles qui discutent : Qwen3.5, Gemma 4 et les modèles importés (recette 1.5.8, 3.3).
+    private var chats: Bool { ModelSpec.isQwen35Family(spec.id) }
     private var directory: URL { ModelStore.shared.directory(spec) }
     private var installed: Bool { downloads.installed.contains(spec.id) }
     private var isLoaded: Bool { status?.loaded == directory }
@@ -34,7 +34,7 @@ struct AIModelDetailView: View {
         case ModelSpec.ovisocr2.id, ModelSpec.ovisocr3.id, ModelSpec.paddleocrvl.id: return ["scan", "verif", "miseenpage", "analyse"]
         case ModelSpec.hymt3.id: return ["traduction"]
         case ModelSpec.qwen35chat4b.id: return ["chat", "traduction"]
-        case _ where LocalModels.isLocal(spec.id): return ["chat"]
+        case _ where ModelSpec.isQwen35Family(spec.id): return ["chat"]
         case ModelSpec.glmocr.id: return ["relecture", "analyse"]
         default: return ["ocr"]
         }
@@ -416,6 +416,7 @@ struct QwenChatView: View {
             Spacer(minLength: 0)
             Menu {
                 modelOption(.qwen35chat4b, title: String(localized: "Qwen3.5 4B"))
+                modelOption(.gemma4e4bheretic, title: "Gemma 4 E4B Heretic")
                 ForEach(LocalModels.specs(), id: \.id) { spec in modelOption(spec, title: spec.title) }
             } label: {
                 HStack(spacing: 6) {
@@ -425,7 +426,7 @@ struct QwenChatView: View {
             }
             .buttonStyle(.bordered)
             .disabled(answering != nil || loading || storageError)
-            if let progress = downloads.progress[ModelSpec.qwen35chat4b.id] {
+            if let progress = downloads.progress[ModelSpec.qwen35chat4b.id] ?? downloads.progress[ModelSpec.gemma4e4bheretic.id] {
                 ProgressView(value: progress).frame(width: 30)
             }
             if general {
@@ -444,7 +445,7 @@ struct QwenChatView: View {
         }
         .font(.caption)
         .padding(.horizontal, 12).padding(.vertical, 8)
-        if let error = downloads.errors[ModelSpec.qwen35chat4b.id] {
+        if let error = downloads.errors[ModelSpec.qwen35chat4b.id] ?? downloads.errors[ModelSpec.gemma4e4bheretic.id] {
             Text("Téléchargement : \(error)").font(.caption2).foregroundStyle(.red)
                 .padding(.horizontal, 12)
         }
@@ -615,7 +616,7 @@ struct QwenChatView: View {
         chat = selectedChat
         // Une seule lecture des réglages, pour la session et pour l'affichage (revue Codex P-24, passage 2).
         let loaded = AIChatSettingsStore.load(spec.id, general: general)
-        // Seul le Qwen3.5 intégré : son gabarit ouvre bien `<think>`. Un modèle importé n'a pas ce contrat vérifié, sa
+        // Seuls les modèles intégrés (Qwen3.5, Gemma 4) : leur réflexion est bien délimitée. Un modèle importé n'a pas ce contrat vérifié, sa
         // sortie reste affichée telle quelle (relecture finale Codex, B2).
         thinkingOn = ModelSpec.isQwen35Family(spec.id) && !LocalModels.isLocal(spec.id) && loaded.thinking
         do {
@@ -747,7 +748,7 @@ struct QwenChatView: View {
         return !answer.isEmpty && !answer.hasPrefix(ChatThinking.appMark)
     }
 
-    /// Seul le Qwen3.5 intégré réfléchit dans un bloc à part (voir `startSelectedModel`).
+    /// Seuls les modèles intégrés réfléchissent dans un bloc à part (voir `startSelectedModel`).
     private var canThink: Bool { ModelSpec.isQwen35Family(selectedSpec.id) && !LocalModels.isLocal(selectedSpec.id) }
 
     /// Interrupteur « Réflexion » à côté des raccourcis : vaut dès la prochaine question, sans recharger l'IA. C'est le
@@ -791,7 +792,7 @@ struct QwenChatView: View {
         do {
             // La marque « pas de réponse » ne peut venir que de l'app : ôtée de tout ce qu'écrit le modèle (revue Codex P-24, passage 5).
             for try await chunk in stream {
-                pending += chunk.replacingOccurrences(of: ChatThinking.appMark, with: "")
+                pending += ChatThinking.unified(chunk).replacingOccurrences(of: ChatThinking.appMark, with: "")
                 guard Date().timeIntervalSince(shown) > 0.12 else { continue }
                 messages[index].text += pending
                 pending = ""

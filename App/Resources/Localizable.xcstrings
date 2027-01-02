@@ -1,6 +1,104 @@
 {
   "sourceLanguage": "fr",
   "strings": {
+    "Un nouvel Étudier": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "A new Study" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Un nouvel Étudier" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "全新的“学习”" } }
+      }
+    },
+    "Étudier : un seul accueil avec trois portes, mots, kanji et grammaire. « Changer de liste » montre toutes les listes, avec ta progression, et « Apprendre » lance une séance.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Study: a single home with three doors, words, kanji and grammar. “Change list” shows every list with your progress, and “Learn” starts a session." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Étudier : un seul accueil avec trois portes, mots, kanji et grammaire. « Changer de liste » montre toutes les listes, avec ta progression, et « Apprendre » lance une séance." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "学习：一个首页，三个入口——单词、汉字和语法。“更换列表”显示所有列表和你的进度，“学习”开始一次练习。" } }
+      }
+    },
+    "Chercher dans Étudier fouille aussi les listes.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Search in Study also looks through the lists." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Chercher dans Étudier fouille aussi les listes." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "“学习”中的搜索也会查找列表。" } }
+      }
+    },
+    "Leçons, examens et cartes : « Traduire » utilise l'IA de l'iPad, sous la réponse, et garde la traduction.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Lessons, exams and cards: “Translate” uses the iPad's AI, under the answer, and keeps the translation." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Leçons, examens et cartes : « Traduire » utilise l'IA de l'iPad, sous la réponse, et garde la traduction." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "课程、考试和卡片：“翻译”在答案下方使用 iPad 的 AI，并保存译文。" } }
+      }
+    },
+    "Chat : les mots japonais demandés sont cherchés dans le dictionnaire avant la réponse.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Chat: the Japanese words you ask about are looked up in the dictionary before the answer." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Chat : les mots japonais demandés sont cherchés dans le dictionnaire avant la réponse." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "聊天：回答前会先在词典中查找你问到的日语单词。" } }
+      }
+    },
+    "Accueil : « Modifier le texte » d'une note, sans ouvrir le livre.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Home: “Edit text” for a note, without opening the book." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Accueil : « Modifier le texte » d'une note, sans ouvrir le livre." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "主页：无需打开书即可“编辑文字”修改笔记。" } }
+      }
+    },
+    "IA : le chat et la traduction prennent moins de mémoire et lisent ta question plus vite.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "AI: chat and translation use less memory and read your question faster." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "IA : le chat et la traduction prennent moins de mémoire et lisent ta question plus vite." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "AI：聊天和翻译占用更少内存，读取问题更快。" } }
+      }
+    },
+    "Chat du livre : il trouve plus souvent la bonne page.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Book chat: it finds the right page more often." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Chat du livre : il trouve plus souvent la bonne page." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "书籍聊天：更容易找到正确的页面。" } }
+      }
+    },
+    "Appui long : l'élément touché se soulève et son menu sort de lui.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Long press: the item you touch lifts up and its menu comes out of it." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Appui long : l'élément touché se soulève et son menu sort de lui." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "长按：被触摸的项目会浮起，菜单从中展开。" } }
+      }
+    },
+    "Voix : elle s'arrête quand tu fermes le chat, le traducteur ou l'essai de voix.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Voice: it stops when you close the chat, the translator or the voice test." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Voix : elle s'arrête quand tu fermes le chat, le traducteur ou l'essai de voix." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "语音：关闭聊天、翻译或语音试听时会停止。" } }
+      }
+    },
+    "Gemma 4 E4B Heretic (chat)": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Gemma 4 E4B Heretic (chat)" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Gemma 4 E4B Heretic (chat)" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "Gemma 4 E4B Heretic（对话）" } }
+      }
+    },
+    "Discute, en plus de Qwen. Meilleur en japonais aux essais, mais plus lourd. Cette version refuse rarement de répondre : vérifie ce qu'elle affirme.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Chats, alongside Qwen. Better at Japanese in our tests, but heavier. This version rarely refuses to answer: check what it says." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Discute, en plus de Qwen. Meilleur en japonais aux essais, mais plus lourd. Cette version refuse rarement de répondre : vérifie ce qu'elle affirme." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "除 Qwen 外的另一个对话模型。测试中日语更好，但更占资源。此版本很少拒绝回答：请核实它的说法。" } }
+      }
+    },
+    "Apache-2.0 (Google), modifié par coder3101 — conversion MLX 4 bits : McG-221": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Apache-2.0 (Google), modified by coder3101 — 4-bit MLX conversion: McG-221" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Apache-2.0 (Google), modifié par coder3101 — conversion MLX 4 bits : McG-221" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "Apache-2.0（Google），由 coder3101 修改 — MLX 4 位转换：McG-221" } }
+      }
+    },
+    "Meilleur en japonais aux essais, mais plus lourd. Il se télécharge depuis le menu des modèles du chat.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Better at Japanese in our tests, but heavier. Download it from the model menu in the chat." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Meilleur en japonais aux essais, mais plus lourd. Il se télécharge depuis le menu des modèles du chat." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "测试中日语更好，但更占资源。可在对话的模型菜单中下载。" } }
+      }
+    },
     "Listes": {
       "localizations": {
         "fr": { "stringUnit": { "state": "translated", "value": "Listes" } },

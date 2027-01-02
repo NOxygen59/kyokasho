@@ -31,6 +31,7 @@ public struct ModelSpec: Identifiable, Sendable, Equatable {
         case "ovisocr2": return URL(string: "https://huggingface.co/ATH-MaaS/OvisOCR2")
         case "hymt3": return URL(string: "https://huggingface.co/netprojects/Hy-MT3-7B-MLX-4bit")
         case "qwen35chat4b": return URL(string: "https://huggingface.co/Qwen/Qwen3.5-4B")
+        case "gemma4e4bheretic": return URL(string: "https://huggingface.co/coder3101/gemma-4-E4B-it-heretic")
         case "ovisocr3": return URL(string: "https://huggingface.co/ATH-MaaS/OvisOCR3")
         case "paddleocrvl": return URL(string: "https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.8")
         case "supertonic": return URL(string: "https://huggingface.co/Supertone/supertonic-3")
@@ -40,9 +41,9 @@ public struct ModelSpec: Identifiable, Sendable, Equatable {
         }
     }
 
-    /// Famille Qwen3.5 (gabarit de conversation, réflexion) : le modèle officiel et les modèles importés
-    /// (PLAN-MODLOC-001, E3 ; `LocalModels.supportedTypes` = qwen3_5).
-    public static func isQwen35Family(_ id: String) -> Bool { id == "qwen35chat4b" || LocalModels.isLocal(id) }
+    /// Modèles qui discutent, avec le réglage `enable_thinking` de leur gabarit : Qwen3.5, les modèles importés
+    /// (PLAN-MODLOC-001, E3 ; `LocalModels.supportedTypes` = qwen3_5) et Gemma 4.
+    public static func isQwen35Family(_ id: String) -> Bool { id == "qwen35chat4b" || id == "gemma4e4bheretic" || LocalModels.isLocal(id) }
 
     /// Fichier principal téléchargé (le plus gros), pour afficher son adresse.
     public var mainDownload: URL? { files.max { $0.size < $1.size }?.url }
@@ -125,6 +126,27 @@ public extension ModelSpec {
                File(name: "model.safetensors", url: qwen35("model.safetensors"), size: 3_034_300_695,
                     sha256: "5fb9acd0246866381cf8c5c354c6db1019f6498eec4ccb4f5edcc71ffeacb2db")])
 
+    /// Gemma 4 E4B sans refus (« Heretic »), choisi par NOxygen59 le 02/01/2027 en plus de Qwen3.5, pour le chat seulement. Examen sur Mac,
+    /// 332 questions de japonais, de manuel et d'agent : 93,6 contre 80,8. Sa mémoire n'est pas encore mesurée sur l'iPad.
+    static let gemma4e4bheretic = ModelSpec(
+        id: "gemma4e4bheretic", title: String(localized: "Gemma 4 E4B Heretic (chat)", bundle: .main),
+        summary: String(localized: "Discute, en plus de Qwen. Meilleur en japonais aux essais, mais plus lourd. Cette version refuse rarement de répondre : vérifie ce qu'elle affirme.", bundle: .main),
+        license: String(localized: "Apache-2.0 (Google), modifié par coder3101 — conversion MLX 4 bits : McG-221", bundle: .main),
+        files: [
+            File(name: "chat_template.jinja", url: gemma("chat_template.jinja"), size: 16_303,
+                 sha256: "4ebef94c9a26e0f1968a039b883259be52fa09e909cf544344e326507a6d2f36"),
+            File(name: "config.json", url: gemma("config.json"), size: 4_968,
+                 sha256: "1ad7faa840f2a3a6de90b79cc77637ede58bd95d9550795a46392eb2d13f981f"),
+            File(name: "generation_config.json", url: gemma("generation_config.json"), size: 208,
+                 sha256: "d4226bbe3117d2d253ba4609720ba82c6c4ce4627a9a6ae05387c78983ac03de"),
+            File(name: "tokenizer_config.json", url: gemma("tokenizer_config.json"), size: 2_744,
+                 sha256: "bb2981f7996db023f7f650d1b413df9f517490487050c87217355e479822e743"),
+            File(name: "tokenizer.json", url: gemma("tokenizer.json"), size: 32_169_626,
+                 sha256: "cc8d3a0ce36466ccc1278bf987df5f71db1719b9ca6b4118264f45cb627bfe0f"),
+            File(name: "model.safetensors", url: gemma("model.safetensors"), size: 4_229_919_385,
+                 sha256: "2207975e2a4551398bedeb189763f780fd9150241cdb65a43caa6d5b5bfe3816"),
+        ])
+
     /// Hy-MT3 7B (Tencent, Apache-2.0), conversion MLX 4 bits : fait pour traduire, texte seul. Le plus fiable des traducteurs
     /// essayés qui puissent tenir sur l'iPad ; sa mémoire n'y est pas encore mesurée.
     static let hymt3 = ModelSpec(
@@ -150,7 +172,7 @@ public extension ModelSpec {
                  sha256: "81176df138f651ced6f827956d8c767dcbf8a99399f3a2040ad3dbfb2ef7ccc1"),
         ])
 
-    static let all: [ModelSpec] = [.ndlocr, .ppocr5, .glmocr, .ovisocr2, .qwen35chat4b, .hymt3] + duoModels
+    static let all: [ModelSpec] = [.ndlocr, .ppocr5, .glmocr, .ovisocr2, .qwen35chat4b, .gemma4e4bheretic, .hymt3] + duoModels
 
     /// OvisOCR3 (ATH-MaaS, Apache-2.0, famille Qwen3.5), conversion MLX 8 bits : repère les zones d'une page et les lit.
     /// Première IA de la lecture à deux (LECTURE-DUO-001). Téléchargée par le kit de lecture (`ReadingKit`).
@@ -290,6 +312,10 @@ public extension ModelSpec {
 
     private static func hymt(_ name: String) -> URL {
         URL(string: "https://huggingface.co/netprojects/Hy-MT3-7B-MLX-4bit/resolve/d0c36a26586a4d2eccd8bf68aff5be1f079a9865/" + name)!
+    }
+
+    private static func gemma(_ name: String) -> URL {
+        URL(string: "https://huggingface.co/McG-221/gemma-4-E4B-it-heretic-mlx-4Bit/resolve/b0caa71ef36eabebafb01e23904195e751c5f8c4/" + name)!
     }
 
     private static func qwen35(_ name: String) -> URL {
