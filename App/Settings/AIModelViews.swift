@@ -779,7 +779,8 @@ struct QwenChatView: View {
     /// Rend l'avis à montrer si la longueur maximale a coupé la réponse ou la réflexion.
     private func receive(_ stream: AsyncThrowingStream<String, Error>, into index: Int) async throws -> String? {
         // Relevé au départ : les réglages peuvent changer « Réflexion » pendant la réponse.
-        let thinks = thinkingOn, gemma = selectedSpec.id == ModelSpec.gemma4e4bheretic.id
+        let gemma = selectedSpec.id == ModelSpec.gemma4e4bheretic.id
+        let thinks = thinkingOn
         if thinks { messages[index].text += ChatThinking.start }
         // Écrit huit fois par seconde au plus : chaque ajout remet en page toute la réponse, réflexion comprise.
         var pending = "", shown = Date()
